@@ -13,11 +13,12 @@ class AtlasApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'اطلس جامع مالای‌شیخ',
       theme: ThemeData(
-        fontFamily: 'Arial',
-        scaffoldBackgroundColor: const Color(0xFFF5F7F4),
+        primaryColor: const Color(0xFF145A32),
         colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF145C3A),
+          seedColor: const Color(0xFF145A32),
         ),
+        fontFamily: 'Arial',
+        useMaterial3: true,
       ),
       home: const HomePage(),
     );
@@ -27,17 +28,17 @@ class AtlasApp extends StatelessWidget {
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
 
-  final List<Map<String, dynamic>> items = const [
-    {'icon': Icons.store, 'title': 'ثبت کسب‌وکار'},
-    {'icon': Icons.search, 'title': 'جست‌وجوی مشاغل'},
-    {'icon': Icons.category, 'title': 'دسته‌بندی مشاغل'},
-    {'icon': Icons.person_search, 'title': 'جویای کار هستم'},
-    {'icon': Icons.business_center, 'title': 'نیروی کار می‌خواهم'},
-    {'icon': Icons.shopping_bag, 'title': 'بازار محلی'},
-    {'icon': Icons.location_city, 'title': 'خدمات و امکانات روستا'},
-    {'icon': Icons.record_voice_over, 'title': 'مشارکت و پیشنهادهای مردمی'},
-    {'icon': Icons.account_circle, 'title': 'مدیریت اطلاعات من'},
-    {'icon': Icons.info_outline, 'title': 'درباره اطلس'},
+  final List<String> menuItems = const [
+    'ثبت کسب‌وکار',
+    'جست‌وجوی مشاغل',
+    'دسته‌بندی مشاغل',
+    'جویای کار هستم',
+    'نیروی کار می‌خواهم',
+    'بازار محلی',
+    'خدمات و امکانات روستا',
+    'مشارکت و پیشنهادهای مردمی',
+    'مدیریت اطلاعات من',
+    'درباره اطلس',
   ];
 
   @override
@@ -45,139 +46,295 @@ class HomePage extends StatelessWidget {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
+        backgroundColor: const Color(0xFFF4F7F4),
         appBar: AppBar(
-          backgroundColor: const Color(0xFF145C3A),
-          foregroundColor: Colors.white,
           title: const Text(
             'اطلس جامع مالای‌شیخ',
-            style: TextStyle(fontWeight: FontWeight.bold),
+            style: TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
+            ),
           ),
           centerTitle: true,
+          backgroundColor: const Color(0xFF145A32),
         ),
-        body: SingleChildScrollView(
+        body: ListView(
           padding: const EdgeInsets.all(16),
-          child: Column(
-            children: [
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF145C3A),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: const Column(
-                  children: [
-                    Icon(
-                      Icons.map,
-                      color: Color(0xFFE6C875),
-                      size: 55,
-                    ),
-                    SizedBox(height: 12),
-                    Text(
-                      'به اطلس مالای‌شیخ خوش آمدید',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 21,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    SizedBox(height: 10),
-                    Text(
-                      'نقشه توانمندی‌ها و فرصت‌های اقتصادی روستا',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: Colors.white70,
-                        fontSize: 14,
-                      ),
-                    ),
-                  ],
-                ),
+          children: [
+            Container(
+              padding: const EdgeInsets.all(22),
+              decoration: BoxDecoration(
+                color: const Color(0xFF145A32),
+                borderRadius: BorderRadius.circular(18),
               ),
-              const SizedBox(height: 22),
-              const Align(
-                alignment: Alignment.centerRight,
-                child: Text(
-                  'خدمات اطلس',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF145C3A),
+              child: const Column(
+                children: [
+                  Icon(Icons.map, size: 55, color: Colors.white),
+                  SizedBox(height: 12),
+                  Text(
+                    'به اطلس جامع مالای‌شیخ خوش آمدید',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
-                ),
+                  SizedBox(height: 10),
+                  Text(
+                    'اطلس مشاغل؛ نقشه توانمندی‌ها و فرصت‌های اقتصادی روستا',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 14,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 12),
-              GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: items.length,
-                gridDelegate:
-                    const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  crossAxisSpacing: 12,
-                  mainAxisSpacing: 12,
-                  childAspectRatio: 1.35,
-                ),
-                itemBuilder: (context, index) {
-                  return InkWell(
-                    borderRadius: BorderRadius.circular(16),
-                    onTap: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            '${items[index]['title']}؛ به‌زودی فعال می‌شود.',
-                          ),
+            ),
+            const SizedBox(height: 20),
+            ...menuItems.map(
+              (item) => Card(
+                elevation: 1,
+                margin: const EdgeInsets.only(bottom: 10),
+                child: ListTile(
+                  leading: const Icon(
+                    Icons.arrow_back_ios,
+                    color: Color(0xFF145A32),
+                  ),
+                  title: Text(
+                    item,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                    ),
+                  ),
+                  onTap: () {
+                    if (item == 'ثبت کسب‌وکار') {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const BusinessFormPage(),
                         ),
                       );
-                    },
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: const Color(0xFFE2E9E2),
+                    } else {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('این بخش در حال آماده‌سازی است.'),
                         ),
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            items[index]['icon'] as IconData,
-                            size: 34,
-                            color: const Color(0xFF145C3A),
-                          ),
-                          const SizedBox(height: 9),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 5,
-                            ),
-                            child: Text(
-                              items[index]['title'] as String,
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
-              const SizedBox(height: 22),
-              const Text(
-                'مالای‌شیخ؛ سرزمین توانمندی‌ها و فرصت‌ها',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Color(0xFF145C3A),
-                  fontWeight: FontWeight.bold,
+                      );
+                    }
+                  },
                 ),
               ),
-              const SizedBox(height: 15),
-            ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class BusinessFormPage extends StatefulWidget {
+  const BusinessFormPage({super.key});
+
+  @override
+  State<BusinessFormPage> createState() => _BusinessFormPageState();
+}
+
+class _BusinessFormPageState extends State<BusinessFormPage> {
+  final nameController = TextEditingController();
+  final ownerController = TextEditingController();
+  final phoneController = TextEditingController();
+  final addressController = TextEditingController();
+  final descriptionController = TextEditingController();
+
+  String? selectedCategory;
+  bool allowPhone = false;
+
+  final categories = [
+    'کشاورزی و زراعت',
+    'دامداری و دامپروری',
+    'طیور و پرورش پرندگان',
+    'باغداری و گلخانه',
+    'صنایع غذایی و تولیدات خانگی',
+    'ساختمان و مصالح ساختمانی',
+    'تأسیسات، برق و لوله‌کشی',
+    'تعمیرات خودرو و ماشین‌آلات',
+    'خدمات فنی و مهندسی',
+    'فروشگاه‌ها و بازرگانی',
+    'پوشاک و خیاطی',
+    'صنایع دستی و هنرهای سنتی',
+    'حمل‌ونقل و خدمات خودرو',
+    'پزشکی و سلامت',
+    'آموزش و خدمات فرهنگی',
+    'رایانه و فناوری',
+    'آرایشگری و خدمات زیبایی',
+    'رستوران، غذا و پذیرایی',
+    'مشاغل آزاد و خدمات عمومی',
+    'کارگران و نیروی کار',
+    'سایر مشاغل',
+  ];
+
+  @override
+  void dispose() {
+    nameController.dispose();
+    ownerController.dispose();
+    phoneController.dispose();
+    addressController.dispose();
+    descriptionController.dispose();
+    super.dispose();
+  }
+
+  Widget inputField(
+    String title,
+    TextEditingController controller, {
+    int lines = 1,
+    TextInputType type = TextInputType.text,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: TextField(
+        controller: controller,
+        maxLines: lines,
+        keyboardType: type,
+        decoration: InputDecoration(
+          labelText: title,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
           ),
+          filled: true,
+          fillColor: Colors.white,
+        ),
+      ),
+    );
+  }
+
+  void submitForm() {
+    if (nameController.text.trim().isEmpty ||
+        ownerController.text.trim().isEmpty ||
+        phoneController.text.trim().isEmpty ||
+        selectedCategory == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('لطفاً نام کسب‌وکار، نام صاحب آن، شماره تماس و دسته شغلی را وارد کنید.'),
+        ),
+      );
+      return;
+    }
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('اطلاعات ثبت شد'),
+        content: const Text(
+          'فرم شما در این نسخه به‌صورت آزمایشی بررسی شد. '
+          'برای ارسال واقعی به مدیر، باید پایگاه داده و سامانه مرکزی متصل شود.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(context);
+              Navigator.pop(this.context);
+            },
+            child: const Text('متوجه شدم'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: const Color(0xFFF4F7F4),
+        appBar: AppBar(
+          title: const Text(
+            'ثبت کسب‌وکار',
+            style: TextStyle(color: Colors.white),
+          ),
+          backgroundColor: const Color(0xFF145A32),
+          iconTheme: const IconThemeData(color: Colors.white),
+        ),
+        body: ListView(
+          padding: const EdgeInsets.all(18),
+          children: [
+            const Text(
+              'اطلاعات کسب‌وکار خود را وارد کنید',
+              style: TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 20),
+            inputField('نام کسب‌وکار', nameController),
+            inputField('نام و نام خانوادگی صاحب کسب‌وکار', ownerController),
+            inputField(
+              'شماره تماس',
+              phoneController,
+              type: TextInputType.phone,
+            ),
+            DropdownButtonFormField<String>(
+              value: selectedCategory,
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: 'دسته شغلی',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                filled: true,
+                fillColor: Colors.white,
+              ),
+              items: categories.map((category) {
+                return DropdownMenuItem(
+                  value: category,
+                  child: Text(category),
+                );
+              }).toList(),
+              onChanged: (value) {
+                setState(() {
+                  selectedCategory = value;
+                });
+              },
+            ),
+            const SizedBox(height: 14),
+            inputField('نشانی کسب‌وکار', addressController),
+            inputField(
+              'توضیحات و خدمات کسب‌وکار',
+              descriptionController,
+              lines: 4,
+            ),
+            CheckboxListTile(
+              value: allowPhone,
+              onChanged: (value) {
+                setState(() {
+                  allowPhone = value ?? false;
+                });
+              },
+              title: const Text(
+                'با نمایش عمومی شماره تماس خود موافقم.',
+              ),
+              controlAffinity: ListTileControlAffinity.leading,
+            ),
+            const SizedBox(height: 18),
+            SizedBox(
+              height: 52,
+              child: ElevatedButton.icon(
+                onPressed: submitForm,
+                icon: const Icon(Icons.save),
+                label: const Text(
+                  'ثبت اطلاعات کسب‌وکار',
+                  style: TextStyle(fontSize: 17),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF145A32),
+                  foregroundColor: Colors.white,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
