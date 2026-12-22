@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 
 void main() {
   runApp(const AtlasApp());
@@ -120,7 +122,9 @@ class HomePage extends StatelessWidget {
                     } else {
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
-                          content: Text('این بخش در حال آماده‌سازی است.'),
+                          content: Text(
+                            'این بخش در حال آماده‌سازی است.',
+                          ),
                         ),
                       );
                     }
@@ -139,7 +143,8 @@ class BusinessFormPage extends StatefulWidget {
   const BusinessFormPage({super.key});
 
   @override
-  State<BusinessFormPage> createState() => _BusinessFormPageState();
+  State<BusinessFormPage> createState() =>
+      _BusinessFormPageState();
 }
 
 class _BusinessFormPageState extends State<BusinessFormPage> {
@@ -151,8 +156,12 @@ class _BusinessFormPageState extends State<BusinessFormPage> {
 
   String? selectedCategory;
   bool allowPhone = false;
+  bool isLoading = false;
 
-  final categories = [
+  // آدرس سرور آزمایشی روی همین گوشی
+  static const String serverUrl = 'http://127.0.0.1:5000';
+
+  final List<String> categories = [
     'کشاورزی و زراعت',
     'دامداری و دامپروری',
     'طیور و پرورش پرندگان',
@@ -210,38 +219,95 @@ class _BusinessFormPageState extends State<BusinessFormPage> {
     );
   }
 
-  void submitForm() {
+  Future<void> submitForm() async {
     if (nameController.text.trim().isEmpty ||
         ownerController.text.trim().isEmpty ||
         phoneController.text.trim().isEmpty ||
         selectedCategory == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('لطفاً نام کسب‌وکار، نام صاحب آن، شماره تماس و دسته شغلی را وارد کنید.'),
+          content: Text(
+            'لطفاً اطلاعات ضروری را کامل کنید.',
+          ),
         ),
       );
       return;
     }
 
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('اطلاعات ثبت شد'),
-        content: const Text(
-          'فرم شما در این نسخه به‌صورت آزمایشی بررسی شد. '
-          'برای ارسال واقعی به مدیر، باید پایگاه داده و سامانه مرکزی متصل شود.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.pop(context);
-              Navigator.pop(this.context);
+    setState(() {
+      isLoading = true;
+    });
+
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$serverUrl/businesses'),
+            headers: {
+              'Content-Type': 'application/json',
             },
-            child: const Text('متوجه شدم'),
+            body: jsonEncode({
+              'name': nameController.text.trim(),
+              'owner': ownerController.text.trim(),
+              'phone': phoneController.text.trim(),
+              'category': selectedCategory,
+              'address': addressController.text.trim(),
+              'description': descriptionController.text.trim(),
+              'allow_phone': allowPhone,
+            }),
+          )
+          .timeout(const Duration(seconds: 15));
+
+      if (!mounted) return;
+
+      if (response.statusCode == 201) {
+        final result = jsonDecode(response.body);
+
+        await showDialog(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('ثبت موفق'),
+            content: Text(
+              'درخواست شما با شماره ${result['id']} ثبت شد و منتظر تأیید مدیر است.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(dialogContext);
+                },
+                child: const Text('متوجه شدم'),
+              ),
+            ],
           ),
-        ],
-      ),
-    );
+        );
+
+        if (!mounted) return;
+        Navigator.pop(context);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'ثبت ناموفق بود. کد خطا: ${response.statusCode}',
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'ارتباط با سرور برقرار نشد. روشن بودن سرور را بررسی کنید.',
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          isLoading = false;
+        });
+      }
+    }
   }
 
   @override
@@ -256,7 +322,9 @@ class _BusinessFormPageState extends State<BusinessFormPage> {
             style: TextStyle(color: Colors.white),
           ),
           backgroundColor: const Color(0xFF145A32),
-          iconTheme: const IconThemeData(color: Colors.white),
+          iconTheme: const IconThemeData(
+            color: Colors.white,
+          ),
         ),
         body: ListView(
           padding: const EdgeInsets.all(18),
@@ -269,13 +337,20 @@ class _BusinessFormPageState extends State<BusinessFormPage> {
               ),
             ),
             const SizedBox(height: 20),
+
             inputField('نام کسب‌وکار', nameController),
-            inputField('نام و نام خانوادگی صاحب کسب‌وکار', ownerController),
+
+            inputField(
+              'نام و نام خانوادگی صاحب کسب‌وکار',
+              ownerController,
+            ),
+
             inputField(
               'شماره تماس',
               phoneController,
               type: TextInputType.phone,
             ),
+
             DropdownButtonFormField<String>(
               value: selectedCategory,
               isExpanded: true,
@@ -299,13 +374,20 @@ class _BusinessFormPageState extends State<BusinessFormPage> {
                 });
               },
             ),
+
             const SizedBox(height: 14),
-            inputField('نشانی کسب‌وکار', addressController),
+
+            inputField(
+              'نشانی کسب‌وکار',
+              addressController,
+            ),
+
             inputField(
               'توضیحات و خدمات کسب‌وکار',
               descriptionController,
               lines: 4,
             ),
+
             CheckboxListTile(
               value: allowPhone,
               onChanged: (value) {
@@ -318,15 +400,28 @@ class _BusinessFormPageState extends State<BusinessFormPage> {
               ),
               controlAffinity: ListTileControlAffinity.leading,
             ),
+
             const SizedBox(height: 18),
+
             SizedBox(
               height: 52,
               child: ElevatedButton.icon(
-                onPressed: submitForm,
-                icon: const Icon(Icons.save),
-                label: const Text(
-                  'ثبت اطلاعات کسب‌وکار',
-                  style: TextStyle(fontSize: 17),
+                onPressed: isLoading ? null : submitForm,
+                icon: isLoading
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.save),
+                label: Text(
+                  isLoading
+                      ? 'در حال ارسال اطلاعات...'
+                      : 'ثبت اطلاعات کسب‌وکار',
+                  style: const TextStyle(fontSize: 17),
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF145A32),
