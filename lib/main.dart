@@ -59,6 +59,20 @@ class HomePage extends StatelessWidget {
           ),
           centerTitle: true,
           backgroundColor: const Color(0xFF145A32),
+          actions: [
+            IconButton(
+              tooltip: 'پنل مدیریت',
+              icon: const Icon(Icons.admin_panel_settings, color: Colors.white),
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const AdminLoginPage(),
+                  ),
+                );
+              },
+            ),
+          ],
         ),
         body: ListView(
           padding: const EdgeInsets.all(16),
@@ -431,6 +445,360 @@ class _BusinessFormPageState extends State<BusinessFormPage> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+
+class AdminLoginPage extends StatefulWidget {
+  const AdminLoginPage({super.key});
+
+  @override
+  State<AdminLoginPage> createState() => _AdminLoginPageState();
+}
+
+class _AdminLoginPageState extends State<AdminLoginPage> {
+  final tokenController = TextEditingController();
+  bool loading = false;
+  String? error;
+
+  static const serverUrl = 'http://127.0.0.1:5000';
+
+  @override
+  void dispose() {
+    tokenController.dispose();
+    super.dispose();
+  }
+
+  Future<void> login() async {
+    final token = tokenController.text.trim();
+
+    if (token.isEmpty) {
+      setState(() => error = 'کلید مدیر را وارد کنید.');
+      return;
+    }
+
+    setState(() {
+      loading = true;
+      error = null;
+    });
+
+    try {
+      final response = await http.get(
+        Uri.parse('$serverUrl/admin/businesses/pending'),
+        headers: {'Authorization': 'Bearer $token'},
+      ).timeout(const Duration(seconds: 15));
+
+      if (!mounted) return;
+
+      if (response.statusCode == 200) {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (_) => AdminPanelPage(token: token),
+          ),
+        );
+      } else if (response.statusCode == 401) {
+        setState(() => error = 'کلید مدیر صحیح نیست.');
+      } else {
+        setState(() => error = 'خطای سرور: ${response.statusCode}');
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => error = 'ارتباط با سرور برقرار نشد.');
+      }
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('ورود مدیر'),
+          backgroundColor: const Color(0xFF145A32),
+          foregroundColor: Colors.white,
+        ),
+        body: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(
+                Icons.admin_panel_settings,
+                size: 75,
+                color: Color(0xFF145A32),
+              ),
+              const SizedBox(height: 20),
+              const Text(
+                'ورود به پنل مدیریت اطلس',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 20),
+              TextField(
+                controller: tokenController,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: 'کلید محرمانه مدیر',
+                  border: OutlineInputBorder(),
+                  prefixIcon: Icon(Icons.lock),
+                ),
+              ),
+              if (error != null) ...[
+                const SizedBox(height: 12),
+                Text(error!, style: const TextStyle(color: Colors.red)),
+              ],
+              const SizedBox(height: 20),
+              SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: ElevatedButton(
+                  onPressed: loading ? null : login,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF145A32),
+                    foregroundColor: Colors.white,
+                  ),
+                  child: loading
+                      ? const CircularProgressIndicator(color: Colors.white)
+                      : const Text('ورود به پنل مدیریت'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class AdminPanelPage extends StatefulWidget {
+  final String token;
+
+  const AdminPanelPage({super.key, required this.token});
+
+  @override
+  State<AdminPanelPage> createState() => _AdminPanelPageState();
+}
+
+class _AdminPanelPageState extends State<AdminPanelPage> {
+  static const serverUrl = 'http://127.0.0.1:5000';
+
+  List<dynamic> businesses = [];
+  bool loading = false;
+  String? error;
+
+  Map<String, String> get headers => {
+    'Authorization': 'Bearer ${widget.token}',
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    loadBusinesses();
+  }
+
+  Future<void> loadBusinesses() async {
+    setState(() {
+      loading = true;
+      error = null;
+    });
+
+    try {
+      final response = await http.get(
+        Uri.parse('$serverUrl/admin/businesses/pending'),
+        headers: headers,
+      ).timeout(const Duration(seconds: 15));
+
+      if (!mounted) return;
+
+      if (response.statusCode == 200) {
+        setState(() {
+          businesses = jsonDecode(response.body) as List<dynamic>;
+        });
+      } else {
+        setState(() => error = 'خطا در دریافت اطلاعات: ${response.statusCode}');
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => error = 'ارتباط با سرور برقرار نشد.');
+      }
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Future<void> reviewBusiness(int id, String action) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(action == 'approve' ? 'تأیید کسب‌وکار' : 'رد درخواست'),
+        content: const Text('آیا از انجام این عملیات مطمئن هستید؟'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('انصراف'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('بله، انجام شود'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    try {
+      final response = await http.post(
+        Uri.parse('$serverUrl/admin/businesses/$id/$action'),
+        headers: headers,
+      ).timeout(const Duration(seconds: 15));
+
+      if (!mounted) return;
+
+      if (response.statusCode == 200) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              action == 'approve' ? 'کسب‌وکار تأیید شد.' : 'درخواست رد شد.',
+            ),
+          ),
+        );
+        await loadBusinesses();
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('عملیات ناموفق بود: ${response.statusCode}')),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('ارتباط با سرور برقرار نشد.')),
+        );
+      }
+    }
+  }
+
+  Widget businessCard(Map<String, dynamic> item) {
+    final id = item['id'] as int;
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 14),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              item['name']?.toString() ?? '',
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text('صاحب کسب‌وکار: ${item['owner'] ?? '-'}'),
+            Text('شماره تماس: ${item['phone'] ?? '-'}'),
+            Text('دسته شغلی: ${item['category'] ?? '-'}'),
+            Text('نشانی: ${item['address'] ?? '-'}'),
+            const SizedBox(height: 8),
+            Text('توضیحات: ${item['description'] ?? '-'}'),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: () => reviewBusiness(id, 'approve'),
+                    icon: const Icon(Icons.check),
+                    label: const Text('تأیید'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.green,
+                      foregroundColor: Colors.white,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: () => reviewBusiness(id, 'reject'),
+                    icon: const Icon(Icons.close),
+                    label: const Text('رد درخواست'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.red,
+                      foregroundColor: Colors.white,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('پنل مدیریت اطلس'),
+          backgroundColor: const Color(0xFF145A32),
+          foregroundColor: Colors.white,
+          actions: [
+            IconButton(
+              onPressed: loadBusinesses,
+              icon: const Icon(Icons.refresh),
+              tooltip: 'به‌روزرسانی',
+            ),
+          ],
+        ),
+        body: loading
+            ? const Center(child: CircularProgressIndicator())
+            : error != null
+                ? Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(error!),
+                        const SizedBox(height: 12),
+                        ElevatedButton(
+                          onPressed: loadBusinesses,
+                          child: const Text('تلاش دوباره'),
+                        ),
+                      ],
+                    ),
+                  )
+                : businesses.isEmpty
+                    ? const Center(
+                        child: Text(
+                          'در حال حاضر درخواست تأییدنشده‌ای وجود ندارد.',
+                          textAlign: TextAlign.center,
+                        ),
+                      )
+                    : ListView(
+                        padding: const EdgeInsets.all(14),
+                        children: [
+                          Text(
+                            'درخواست‌های در انتظار: ${businesses.length}',
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          ...businesses.map(
+                            (item) => businessCard(
+                              Map<String, dynamic>.from(item),
+                            ),
+                          ),
+                        ],
+                      ),
       ),
     );
   }
