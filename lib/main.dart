@@ -133,6 +133,13 @@ class HomePage extends StatelessWidget {
                           builder: (_) => const BusinessFormPage(),
                         ),
                       );
+                    } else if (item == 'جست‌وجوی مشاغل') {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const BusinessSearchPage(),
+                        ),
+                      );
                     } else {
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
@@ -799,6 +806,238 @@ class _AdminPanelPageState extends State<AdminPanelPage> {
                           ),
                         ],
                       ),
+      ),
+    );
+  }
+}
+
+class BusinessSearchPage extends StatefulWidget {
+  const BusinessSearchPage({super.key});
+
+  @override
+  State<BusinessSearchPage> createState() => _BusinessSearchPageState();
+}
+
+class _BusinessSearchPageState extends State<BusinessSearchPage> {
+  final TextEditingController searchController = TextEditingController();
+
+  List<dynamic> businesses = [];
+  bool loading = true;
+  String error = '';
+
+  @override
+  void initState() {
+    super.initState();
+    loadBusinesses();
+  }
+
+  Future<void> loadBusinesses() async {
+    setState(() {
+      loading = true;
+      error = '';
+    });
+
+    try {
+      final response = await http
+          .get(Uri.parse('http://127.0.0.1:5000/businesses'))
+          .timeout(const Duration(seconds: 15));
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(utf8.decode(response.bodyBytes));
+
+        if (!mounted) return;
+
+        setState(() {
+          businesses = data;
+          loading = false;
+        });
+      } else {
+        throw Exception('خطا در دریافت اطلاعات: ${response.statusCode}');
+      }
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        loading = false;
+        error = 'ارتباط با سرور برقرار نشد.\n$e';
+      });
+    }
+  }
+
+  List<dynamic> get filteredBusinesses {
+    final query = searchController.text.trim().toLowerCase();
+
+    if (query.isEmpty) return businesses;
+
+    return businesses.where((business) {
+      final searchableText = [
+        business['name'],
+        business['category'],
+        business['address'],
+        business['description'],
+      ].join(' ').toLowerCase();
+
+      return searchableText.contains(query);
+    }).toList();
+  }
+
+  void showDetails(dynamic business) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) {
+        return Directionality(
+          textDirection: TextDirection.rtl,
+          child: Padding(
+            padding: const EdgeInsets.all(22),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  business['name'] ?? '',
+                  style: const TextStyle(
+                    fontSize: 21,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF145A32),
+                  ),
+                ),
+                const SizedBox(height: 15),
+                Text('دسته شغلی: ${business['category'] ?? '-'}'),
+                const SizedBox(height: 10),
+                Text('نشانی: ${business['address'] ?? '-'}'),
+                const SizedBox(height: 10),
+                Text('توضیحات: ${business['description'] ?? '-'}'),
+                const SizedBox(height: 20),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('بستن'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: const Color(0xFFF4F7F4),
+        appBar: AppBar(
+          title: const Text('جست‌وجوی مشاغل'),
+          backgroundColor: const Color(0xFF145A32),
+          foregroundColor: Colors.white,
+          actions: [
+            IconButton(
+              onPressed: loadBusinesses,
+              icon: const Icon(Icons.refresh),
+              tooltip: 'به‌روزرسانی',
+            ),
+          ],
+        ),
+        body: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: TextField(
+                controller: searchController,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  hintText: 'نام، تخصص، شغل یا نشانی را بنویسید',
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: IconButton(
+                    onPressed: () {
+                      searchController.clear();
+                      setState(() {});
+                    },
+                    icon: const Icon(Icons.close),
+                  ),
+                  filled: true,
+                  fillColor: Colors.white,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+              ),
+            ),
+            Expanded(
+              child: loading
+                  ? const Center(child: CircularProgressIndicator())
+                  : error.isNotEmpty
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(20),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(error, textAlign: TextAlign.center),
+                                const SizedBox(height: 15),
+                                ElevatedButton(
+                                  onPressed: loadBusinesses,
+                                  child: const Text('تلاش مجدد'),
+                                ),
+                              ],
+                            ),
+                          ),
+                        )
+                      : filteredBusinesses.isEmpty
+                          ? const Center(
+                              child: Text('موردی پیدا نشد.'),
+                            )
+                          : ListView.builder(
+                              itemCount: filteredBusinesses.length,
+                              itemBuilder: (context, index) {
+                                final business = filteredBusinesses[index];
+
+                                return Card(
+                                  margin: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 6,
+                                  ),
+                                  child: ListTile(
+                                    leading: const CircleAvatar(
+                                      backgroundColor: Color(0xFFE2EFE5),
+                                      child: Icon(
+                                        Icons.store,
+                                        color: Color(0xFF145A32),
+                                      ),
+                                    ),
+                                    title: Text(
+                                      business['name'] ?? '',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                    subtitle: Text(
+                                      '${business['category'] ?? ''}\n'
+                                      '${business['address'] ?? ''}',
+                                    ),
+                                    isThreeLine: true,
+                                    trailing: const Icon(
+                                      Icons.arrow_forward_ios,
+                                      size: 16,
+                                    ),
+                                    onTap: () => showDetails(business),
+                                  ),
+                                );
+                              },
+                            ),
+            ),
+          ],
+        ),
       ),
     );
   }
