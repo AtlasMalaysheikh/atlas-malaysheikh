@@ -140,6 +140,13 @@ class HomePage extends StatelessWidget {
                           builder: (_) => const BusinessSearchPage(),
                         ),
                       );
+                    } else if (item == 'مدیریت اطلاعات من') {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const MyProfilePage(),
+                        ),
+                      );
                     } else {
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
