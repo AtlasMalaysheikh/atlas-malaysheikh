@@ -986,6 +986,21 @@ class _AdminPanelPageState extends State<AdminPanelPage> {
                 statCard('ثبت امروز', 'today'),
               ],
             ),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                icon: const Icon(Icons.engineering),
+                label: const Text('مدیریت تخصص‌های افراد'),
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => AdminSkillsPage(token: widget.token),
+                    ),
+                  );
+                },
+              ),
+            ),
             const SizedBox(height: 12),
             TextField(
               controller: searchController,
@@ -1078,6 +1093,268 @@ class _AdminPanelPageState extends State<AdminPanelPage> {
   }
 }
 
+
+
+class AdminSkillsPage extends StatefulWidget {
+  final String token;
+
+  const AdminSkillsPage({super.key, required this.token});
+
+  @override
+  State<AdminSkillsPage> createState() => _AdminSkillsPageState();
+}
+
+class _AdminSkillsPageState extends State<AdminSkillsPage> {
+  final String serverUrl = 'http://127.0.0.1:5000';
+  final TextEditingController searchController = TextEditingController();
+
+  List<dynamic> skills = [];
+  String status = 'pending';
+  bool loading = false;
+  String error = '';
+
+  Map<String, String> get headers => {
+    'Authorization': 'Bearer ${widget.token}',
+    'Content-Type': 'application/json',
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    loadSkills();
+  }
+
+  @override
+  void dispose() {
+    searchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> loadSkills() async {
+    setState(() {
+      loading = true;
+      error = '';
+    });
+
+    try {
+      final params = <String, String>{'status': status};
+      if (searchController.text.trim().isNotEmpty) {
+        params['q'] = searchController.text.trim();
+      }
+
+      final uri = Uri.parse('$serverUrl/admin/profile-skills')
+          .replace(queryParameters: params);
+
+      final response = await http.get(uri, headers: headers);
+
+      if (response.statusCode != 200) {
+        throw Exception('خطا در دریافت تخصص‌ها: ${response.body}');
+      }
+
+      if (!mounted) return;
+      setState(() {
+        skills = jsonDecode(response.body) as List<dynamic>;
+      });
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Future<void> performSkillAction(int id, String action) async {
+    final actionText = action == 'approve' ? 'تأیید' : 'رد';
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('$actionText تخصص'),
+        content: Text('آیا از $actionText این تخصص مطمئن هستید؟'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('انصراف'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('بله'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    try {
+      final response = await http.post(
+        Uri.parse('$serverUrl/admin/profile-skills/$id/$action'),
+        headers: headers,
+      );
+
+      if (response.statusCode != 200) {
+        throw Exception(response.body);
+      }
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('تخصص با موفقیت $actionText شد')),
+      );
+
+      loadSkills();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('خطا: $e')),
+      );
+    }
+  }
+
+  String statusLabel(String value) {
+    switch (value) {
+      case 'pending':
+        return 'در انتظار بررسی';
+      case 'approved':
+        return 'تأیید شده';
+      case 'rejected':
+        return 'رد شده';
+      default:
+        return value;
+    }
+  }
+
+  Widget skillCard(Map<String, dynamic> item) {
+    final id = item['id'] as int;
+    final currentStatus = '${item['status'] ?? ''}';
+
+    return Card(
+      margin: const EdgeInsets.symmetric(vertical: 6),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${item['skill_name'] ?? '-'}',
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text('نام شخص: ${item['full_name'] ?? '-'}'),
+            Text('شماره تماس: ${item['phone'] ?? '-'}'),
+            Text('وضعیت: ${statusLabel(currentStatus)}'),
+            if ('${item['description'] ?? ''}'.isNotEmpty)
+              Text('توضیحات: ${item['description']}'),
+            if (currentStatus == 'pending') ...[
+              const Divider(),
+              Wrap(
+                spacing: 8,
+                children: [
+                  TextButton.icon(
+                    onPressed: () => performSkillAction(id, 'approve'),
+                    icon: const Icon(Icons.check_circle, color: Colors.green),
+                    label: const Text('تأیید'),
+                  ),
+                  TextButton.icon(
+                    onPressed: () => performSkillAction(id, 'reject'),
+                    icon: const Icon(Icons.cancel, color: Colors.red),
+                    label: const Text('رد'),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('مدیریت تخصص‌های افراد'),
+        backgroundColor: Colors.green.shade900,
+        foregroundColor: Colors.white,
+        actions: [
+          IconButton(
+            onPressed: loadSkills,
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: loadSkills,
+        child: ListView(
+          padding: const EdgeInsets.all(12),
+          children: [
+            TextField(
+              controller: searchController,
+              decoration: InputDecoration(
+                labelText: 'جست‌وجوی نام شخص یا تخصص',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: IconButton(
+                  onPressed: loadSkills,
+                  icon: const Icon(Icons.search),
+                ),
+                border: const OutlineInputBorder(),
+              ),
+              onSubmitted: (_) => loadSkills(),
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              value: status,
+              decoration: const InputDecoration(
+                labelText: 'وضعیت تخصص‌ها',
+                border: OutlineInputBorder(),
+              ),
+              items: const [
+                DropdownMenuItem(
+                  value: 'pending',
+                  child: Text('در انتظار بررسی'),
+                ),
+                DropdownMenuItem(
+                  value: 'approved',
+                  child: Text('تأیید شده'),
+                ),
+                DropdownMenuItem(
+                  value: 'rejected',
+                  child: Text('رد شده'),
+                ),
+                DropdownMenuItem(
+                  value: 'all',
+                  child: Text('همه تخصص‌ها'),
+                ),
+              ],
+              onChanged: (value) {
+                if (value == null) return;
+                setState(() => status = value);
+                loadSkills();
+              },
+            ),
+            const SizedBox(height: 12),
+            if (loading)
+              const Center(child: CircularProgressIndicator()),
+            if (error.isNotEmpty)
+              Text(error, style: const TextStyle(color: Colors.red)),
+            if (!loading && error.isEmpty && skills.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(24),
+                child: Center(child: Text('تخصصی پیدا نشد')),
+              ),
+            ...skills.map(
+              (item) => skillCard(
+                Map<String, dynamic>.from(item as Map),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 class BusinessSearchPage extends StatefulWidget {
   const BusinessSearchPage({super.key});
