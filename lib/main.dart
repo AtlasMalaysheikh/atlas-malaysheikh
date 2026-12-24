@@ -1782,3 +1782,93 @@ class _BusinessSearchPageState extends State<BusinessSearchPage> {
     );
   }
 }
+
+
+class MyProfilePage extends StatelessWidget {
+  const MyProfilePage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: const Color(0xFFF4F7F4),
+        appBar: AppBar(
+          title: const Text(
+            'مدیریت اطلاعات من',
+            style: TextStyle(color: Colors.white),
+          ),
+          backgroundColor: const Color(0xFF145A32),
+          iconTheme: const IconThemeData(color: Colors.white),
+          centerTitle: true,
+        ),
+        body: ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            const CircleAvatar(
+              radius: 42,
+              backgroundColor: Color(0xFF145A32),
+              child: Icon(Icons.person, size: 48, color: Colors.white),
+            ),
+            const SizedBox(height: 18),
+            const Text(
+              'پروفایل مرکزی من',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 20),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  children: const [
+                    Icon(Icons.lock_outline,
+                        size: 38, color: Color(0xFF145A32)),
+                    SizedBox(height: 12),
+                    Text(
+                      'ورود به پروفایل هنوز فعال نشده است',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
+                    ),
+                    SizedBox(height: 12),
+                    Text(
+                      'برای حفاظت از اطلاعات شخصی، مشاهده و ویرایش پروفایل '
+                      'پس از راه‌اندازی تأیید شماره موبایل فعال خواهد شد.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 14, height: 1.8),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Card(
+              child: ListTile(
+                leading: Icon(Icons.badge_outlined),
+                title: Text('اطلاعات هویتی و نام اصلی'),
+                subtitle: Text('مدیریت از طریق پروفایل مرکزی'),
+              ),
+            ),
+            const Card(
+              child: ListTile(
+                leading: Icon(Icons.store_outlined),
+                title: Text('کسب‌وکارهای من'),
+                subtitle: Text('فعالیت‌های متصل به پروفایل'),
+              ),
+            ),
+            const Card(
+              child: ListTile(
+                leading: Icon(Icons.handyman_outlined),
+                title: Text('مهارت‌ها و تخصص‌های من'),
+                subtitle: Text('مهارت‌های ثبت‌شده در اطلس'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
