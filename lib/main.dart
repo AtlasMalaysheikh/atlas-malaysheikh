@@ -584,7 +584,6 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
 
 class AdminPanelPage extends StatefulWidget {
   final String token;
-
   const AdminPanelPage({super.key, required this.token});
 
   @override
@@ -592,58 +591,81 @@ class AdminPanelPage extends StatefulWidget {
 }
 
 class _AdminPanelPageState extends State<AdminPanelPage> {
-  static const serverUrl = 'http://127.0.0.1:5000';
+  final String serverUrl = 'http://127.0.0.1:5000';
+  final TextEditingController searchController = TextEditingController();
 
+  Map<String, dynamic> stats = {};
   List<dynamic> businesses = [];
   bool loading = false;
-  String? error;
+  String status = 'all';
+  String query = '';
+  String? dateFrom;
+  String? dateTo;
+  String error = '';
 
   Map<String, String> get headers => {
     'Authorization': 'Bearer ${widget.token}',
+    'Content-Type': 'application/json',
   };
 
   @override
   void initState() {
     super.initState();
-    loadBusinesses();
+    loadData();
   }
 
-  Future<void> loadBusinesses() async {
+  @override
+  void dispose() {
+    searchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> loadData() async {
     setState(() {
       loading = true;
-      error = null;
+      error = '';
     });
 
     try {
-      final response = await http.get(
-        Uri.parse('$serverUrl/admin/businesses/pending'),
+      final statsResponse = await http.get(
+        Uri.parse('$serverUrl/admin/stats'),
         headers: headers,
-      ).timeout(const Duration(seconds: 15));
+      );
+
+      final params = <String, String>{'status': status};
+      if (query.trim().isNotEmpty) params['q'] = query.trim();
+      if (dateFrom != null) params['from'] = dateFrom!;
+      if (dateTo != null) params['to'] = dateTo!;
+
+      final uri = Uri.parse('$serverUrl/admin/businesses')
+          .replace(queryParameters: params);
+
+      final listResponse = await http.get(uri, headers: headers);
+
+      if (statsResponse.statusCode != 200 ||
+          listResponse.statusCode != 200) {
+        throw Exception('خطا در دریافت اطلاعات از سرور');
+      }
 
       if (!mounted) return;
-
-      if (response.statusCode == 200) {
-        setState(() {
-          businesses = jsonDecode(response.body) as List<dynamic>;
-        });
-      } else {
-        setState(() => error = 'خطا در دریافت اطلاعات: ${response.statusCode}');
-      }
-    } catch (_) {
-      if (mounted) {
-        setState(() => error = 'ارتباط با سرور برقرار نشد.');
-      }
+      setState(() {
+        stats = jsonDecode(statsResponse.body);
+        businesses = jsonDecode(listResponse.body) as List<dynamic>;
+      });
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
     } finally {
       if (mounted) setState(() => loading = false);
     }
   }
 
-  Future<void> reviewBusiness(int id, String action) async {
+  Future<void> performAction(
+      String action, int id, String message) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(action == 'approve' ? 'تأیید کسب‌وکار' : 'رد درخواست'),
-        content: const Text('آیا از انجام این عملیات مطمئن هستید؟'),
+        title: const Text('تأیید عملیات'),
+        content: Text(message),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -651,7 +673,7 @@ class _AdminPanelPageState extends State<AdminPanelPage> {
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('بله، انجام شود'),
+            child: const Text('تأیید'),
           ),
         ],
       ),
@@ -660,86 +682,268 @@ class _AdminPanelPageState extends State<AdminPanelPage> {
     if (confirmed != true) return;
 
     try {
-      final response = await http.post(
-        Uri.parse('$serverUrl/admin/businesses/$id/$action'),
-        headers: headers,
-      ).timeout(const Duration(seconds: 15));
+      late http.Response response;
+      final url = '$serverUrl/admin/businesses/$id';
+
+      if (action == 'delete') {
+        response = await http.delete(Uri.parse(url), headers: headers);
+      } else {
+        response = await http.post(
+          Uri.parse('$url/$action'),
+          headers: headers,
+        );
+      }
+
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw Exception('عملیات انجام نشد: ${response.body}');
+      }
 
       if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('عملیات با موفقیت انجام شد')),
+      );
+      loadData();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('خطا: $e')),
+      );
+    }
+  }
 
-      if (response.statusCode == 200) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              action == 'approve' ? 'کسب‌وکار تأیید شد.' : 'درخواست رد شد.',
+  Future<void> editBusiness(Map<String, dynamic> item) async {
+    final name = TextEditingController(text: '${item['name'] ?? ''}');
+    final owner = TextEditingController(text: '${item['owner'] ?? ''}');
+    final phone = TextEditingController(text: '${item['phone'] ?? ''}');
+    final category =
+        TextEditingController(text: '${item['category'] ?? ''}');
+    final address =
+        TextEditingController(text: '${item['address'] ?? ''}');
+    final description =
+        TextEditingController(text: '${item['description'] ?? ''}');
+    bool allowPhone = item['allow_phone'] == 1 ||
+        item['allow_phone'] == true;
+
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('ویرایش اطلاعات'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _editField(name, 'نام کسب‌وکار'),
+                _editField(owner, 'نام مالک'),
+                _editField(phone, 'شماره تماس'),
+                _editField(category, 'دسته‌بندی'),
+                _editField(address, 'نشانی'),
+                _editField(description, 'توضیحات', lines: 3),
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('اجازه نمایش شماره تماس'),
+                  value: allowPhone,
+                  onChanged: (v) =>
+                      setDialogState(() => allowPhone = v ?? false),
+                ),
+              ],
             ),
           ),
-        );
-        await loadBusinesses();
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('انصراف'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('ذخیره'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (result != true) return;
+
+    try {
+      final response = await http.put(
+        Uri.parse('$serverUrl/admin/businesses/${item['id']}'),
+        headers: headers,
+        body: jsonEncode({
+          'name': name.text,
+          'owner': owner.text,
+          'phone': phone.text,
+          'category': category.text,
+          'address': address.text,
+          'description': description.text,
+          'allow_phone': allowPhone ? 1 : 0,
+        }),
+      );
+
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw Exception(response.body);
+      }
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('اطلاعات ویرایش شد')),
+      );
+      loadData();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('خطا در ویرایش: $e')),
+      );
+    }
+  }
+
+  Widget _editField(
+      TextEditingController controller, String label,
+      {int lines = 1}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: TextField(
+        controller: controller,
+        maxLines: lines,
+        decoration: InputDecoration(
+          labelText: label,
+          border: const OutlineInputBorder(),
+        ),
+      ),
+    );
+  }
+
+  Future<void> chooseDate(bool isStart) async {
+    final selected = await showDatePicker(
+      context: context,
+      initialDate: DateTime.now(),
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2035),
+      helpText: isStart ? 'از تاریخ' : 'تا تاریخ',
+    );
+
+    if (selected == null) return;
+
+    final value =
+        '${selected.year.toString().padLeft(4, '0')}-'
+        '${selected.month.toString().padLeft(2, '0')}-'
+        '${selected.day.toString().padLeft(2, '0')}';
+
+    setState(() {
+      if (isStart) {
+        dateFrom = value;
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('عملیات ناموفق بود: ${response.statusCode}')),
-        );
+        dateTo = value;
       }
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('ارتباط با سرور برقرار نشد.')),
-        );
-      }
+    });
+    loadData();
+  }
+
+  Widget statCard(String title, String key) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          children: [
+            Text(
+              '${stats[key] ?? 0}',
+              style: const TextStyle(
+                fontSize: 23,
+                fontWeight: FontWeight.bold,
+                color: Colors.green,
+              ),
+            ),
+            const SizedBox(height: 5),
+            Text(title, textAlign: TextAlign.center),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String statusLabel(dynamic value) {
+    switch ('$value') {
+      case 'pending':
+        return 'در انتظار بررسی';
+      case 'approved':
+        return 'تأیید شده';
+      case 'rejected':
+        return 'رد شده';
+      case 'deleted':
+        return 'حذف شده';
+      default:
+        return '$value';
     }
   }
 
   Widget businessCard(Map<String, dynamic> item) {
     final id = item['id'] as int;
+    final currentStatus = '${item['status'] ?? 'pending'}';
 
     return Card(
-      margin: const EdgeInsets.only(bottom: 14),
+      margin: const EdgeInsets.symmetric(vertical: 6),
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              item['name']?.toString() ?? '',
+              '${item['name'] ?? 'بدون نام'}',
               style: const TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
               ),
             ),
-            const SizedBox(height: 8),
-            Text('صاحب کسب‌وکار: ${item['owner'] ?? '-'}'),
-            Text('شماره تماس: ${item['phone'] ?? '-'}'),
-            Text('دسته شغلی: ${item['category'] ?? '-'}'),
+            const SizedBox(height: 7),
+            Text('مالک: ${item['owner'] ?? '-'}'),
+            Text('دسته: ${item['category'] ?? '-'}'),
+            Text('تماس: ${item['phone'] ?? '-'}'),
             Text('نشانی: ${item['address'] ?? '-'}'),
-            const SizedBox(height: 8),
-            Text('توضیحات: ${item['description'] ?? '-'}'),
-            const SizedBox(height: 12),
-            Row(
+            Text('وضعیت: ${statusLabel(currentStatus)}'),
+            if ('${item['created_at'] ?? ''}'.isNotEmpty)
+              Text('تاریخ ثبت: ${item['created_at']}'),
+            if ('${item['description'] ?? ''}'.isNotEmpty)
+              Text('توضیحات: ${item['description']}'),
+            const Divider(),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
               children: [
-                Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed: () => reviewBusiness(id, 'approve'),
-                    icon: const Icon(Icons.check),
-                    label: const Text('تأیید'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.green,
-                      foregroundColor: Colors.white,
-                    ),
-                  ),
+                IconButton(
+                  tooltip: 'ویرایش',
+                  onPressed: () => editBusiness(item),
+                  icon: const Icon(Icons.edit, color: Colors.blue),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed: () => reviewBusiness(id, 'reject'),
-                    icon: const Icon(Icons.close),
-                    label: const Text('رد درخواست'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.red,
-                      foregroundColor: Colors.white,
-                    ),
+                if (currentStatus == 'pending')
+                  IconButton(
+                    tooltip: 'تأیید',
+                    onPressed: () => performAction(
+                        'approve', id, 'این کسب‌وکار تأیید شود؟'),
+                    icon: const Icon(Icons.check_circle,
+                        color: Colors.green),
                   ),
-                ),
+                if (currentStatus == 'pending')
+                  IconButton(
+                    tooltip: 'رد',
+                    onPressed: () => performAction(
+                        'reject', id, 'این کسب‌وکار رد شود؟'),
+                    icon: const Icon(Icons.cancel, color: Colors.orange),
+                  ),
+                if (currentStatus != 'deleted')
+                  IconButton(
+                    tooltip: 'حذف',
+                    onPressed: () => performAction(
+                        'delete', id, 'این اطلاعات حذف شود؟'),
+                    icon: const Icon(Icons.delete, color: Colors.red),
+                  ),
+                if (currentStatus == 'deleted')
+                  IconButton(
+                    tooltip: 'بازگردانی',
+                    onPressed: () => performAction(
+                        'restore', id, 'این اطلاعات بازگردانی شود؟'),
+                    icon: const Icon(Icons.restore,
+                        color: Colors.green),
+                  ),
               ],
             ),
           ],
@@ -750,62 +954,125 @@ class _AdminPanelPageState extends State<AdminPanelPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('پنل مدیریت اطلس'),
-          backgroundColor: const Color(0xFF145A32),
-          foregroundColor: Colors.white,
-          actions: [
-            IconButton(
-              onPressed: loadBusinesses,
-              icon: const Icon(Icons.refresh),
-              tooltip: 'به‌روزرسانی',
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('مدیریت اطلس'),
+        backgroundColor: Colors.green.shade900,
+        foregroundColor: Colors.white,
+        actions: [
+          IconButton(
+            onPressed: loadData,
+            icon: const Icon(Icons.refresh),
+            tooltip: 'به‌روزرسانی',
+          ),
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: loadData,
+        child: ListView(
+          padding: const EdgeInsets.all(12),
+          children: [
+            GridView.count(
+              crossAxisCount: 3,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              childAspectRatio: 1.25,
+              children: [
+                statCard('کل ثبت‌ها', 'total'),
+                statCard('در انتظار', 'pending'),
+                statCard('تأیید شده', 'approved'),
+                statCard('رد شده', 'rejected'),
+                statCard('حذف شده', 'deleted'),
+                statCard('ثبت امروز', 'today'),
+              ],
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: searchController,
+              decoration: InputDecoration(
+                labelText: 'جست‌وجو در نام، مالک، تلفن یا دسته',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: IconButton(
+                  icon: const Icon(Icons.search),
+                  onPressed: () {
+                    query = searchController.text;
+                    loadData();
+                  },
+                ),
+                border: const OutlineInputBorder(),
+              ),
+              onSubmitted: (value) {
+                query = value;
+                loadData();
+              },
+            ),
+            const SizedBox(height: 10),
+            DropdownButtonFormField<String>(
+              value: status,
+              decoration: const InputDecoration(
+                labelText: 'وضعیت اطلاعات',
+                border: OutlineInputBorder(),
+              ),
+              items: const [
+                DropdownMenuItem(value: 'all', child: Text('همه')),
+                DropdownMenuItem(
+                    value: 'pending', child: Text('در انتظار بررسی')),
+                DropdownMenuItem(
+                    value: 'approved', child: Text('تأیید شده')),
+                DropdownMenuItem(
+                    value: 'rejected', child: Text('رد شده')),
+                DropdownMenuItem(
+                    value: 'deleted', child: Text('حذف شده')),
+              ],
+              onChanged: (value) {
+                if (value == null) return;
+                setState(() => status = value);
+                loadData();
+              },
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: () => chooseDate(true),
+                  icon: const Icon(Icons.calendar_today),
+                  label: Text(dateFrom ?? 'از تاریخ'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => chooseDate(false),
+                  icon: const Icon(Icons.calendar_month),
+                  label: Text(dateTo ?? 'تا تاریخ'),
+                ),
+                TextButton(
+                  onPressed: () {
+                    setState(() {
+                      dateFrom = null;
+                      dateTo = null;
+                    });
+                    loadData();
+                  },
+                  child: const Text('پاک‌کردن تاریخ'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            if (loading)
+              const Center(child: CircularProgressIndicator()),
+            if (error.isNotEmpty)
+              Text(error, style: const TextStyle(color: Colors.red)),
+            if (!loading && businesses.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(24),
+                child: Center(child: Text('موردی پیدا نشد')),
+              ),
+            ...businesses.map(
+              (item) => businessCard(
+                Map<String, dynamic>.from(item as Map),
+              ),
             ),
           ],
         ),
-        body: loading
-            ? const Center(child: CircularProgressIndicator())
-            : error != null
-                ? Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(error!),
-                        const SizedBox(height: 12),
-                        ElevatedButton(
-                          onPressed: loadBusinesses,
-                          child: const Text('تلاش دوباره'),
-                        ),
-                      ],
-                    ),
-                  )
-                : businesses.isEmpty
-                    ? const Center(
-                        child: Text(
-                          'در حال حاضر درخواست تأییدنشده‌ای وجود ندارد.',
-                          textAlign: TextAlign.center,
-                        ),
-                      )
-                    : ListView(
-                        padding: const EdgeInsets.all(14),
-                        children: [
-                          Text(
-                            'درخواست‌های در انتظار: ${businesses.length}',
-                            style: const TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          ...businesses.map(
-                            (item) => businessCard(
-                              Map<String, dynamic>.from(item),
-                            ),
-                          ),
-                        ],
-                      ),
       ),
     );
   }
