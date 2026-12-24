@@ -185,6 +185,75 @@ class _BusinessFormPageState extends State<BusinessFormPage> {
   String? selectedCategory;
   bool allowPhone = false;
   bool isLoading = false;
+  bool phoneChecked = false;
+  bool existingProfile = false;
+  bool checkingPhone = false;
+  int? profileId;
+
+  Future<void> checkPhone() async {
+    final phone = phoneController.text.trim();
+
+    if (phone.length < 10) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('شماره موبایل معتبر وارد کنید.')),
+      );
+      return;
+    }
+
+    setState(() {
+      checkingPhone = true;
+      phoneChecked = false;
+      existingProfile = false;
+      profileId = null;
+      ownerController.clear();
+    });
+
+    try {
+      final response = await http.get(
+        Uri.parse('$serverUrl/profiles/lookup?phone=$phone'),
+      ).timeout(const Duration(seconds: 15));
+
+      if (!mounted) return;
+      if (phoneController.text.trim() != phone) return;
+
+      if (response.statusCode == 200) {
+        final result = jsonDecode(response.body);
+
+        setState(() {
+          phoneChecked = true;
+          existingProfile = result['exists'] == true;
+
+          if (existingProfile) {
+            ownerController.text = result['full_name'] ?? '';
+            profileId = result['profile_id'];
+          }
+        });
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              existingProfile
+                  ? 'پروفایل قبلی پیدا شد؛ نام ثبت‌شده جای‌گذاری شد.'
+                  : 'این شماره جدید است؛ نام و نام خانوادگی را وارد کنید.',
+            ),
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('بررسی شماره انجام نشد.')),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('ارتباط با سرور برقرار نشد.')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => checkingPhone = false);
+      }
+    }
+  }
 
   // آدرس سرور آزمایشی روی همین گوشی
   static const String serverUrl = 'http://127.0.0.1:5000';
@@ -248,7 +317,8 @@ class _BusinessFormPageState extends State<BusinessFormPage> {
   }
 
   Future<void> submitForm() async {
-    if (nameController.text.trim().isEmpty ||
+    if (!phoneChecked ||
+        nameController.text.trim().isEmpty ||
         ownerController.text.trim().isEmpty ||
         phoneController.text.trim().isEmpty ||
         selectedCategory == null) {
@@ -366,18 +436,59 @@ class _BusinessFormPageState extends State<BusinessFormPage> {
             ),
             const SizedBox(height: 20),
 
+            TextField(
+              controller: phoneController,
+              keyboardType: TextInputType.phone,
+              onChanged: (_) {
+                setState(() {
+                  phoneChecked = false;
+                  existingProfile = false;
+                  profileId = null;
+                  ownerController.clear();
+                });
+              },
+              decoration: InputDecoration(
+                labelText: 'ابتدا شماره موبایل را وارد کنید',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                filled: true,
+                fillColor: Colors.white,
+              ),
+            ),
+
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: ElevatedButton(
+                onPressed: checkingPhone ? null : checkPhone,
+                child: Text(
+                  checkingPhone ? 'در حال بررسی...' : 'بررسی شماره موبایل',
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 14),
+
+            TextField(
+              controller: ownerController,
+              readOnly: !phoneChecked || existingProfile,
+              decoration: InputDecoration(
+                labelText: 'نام و نام خانوادگی صاحب کسب‌وکار',
+                helperText: existingProfile
+                    ? 'نام از پروفایل قبلی دریافت شده است.'
+                    : 'پس از بررسی شماره، نام خود را وارد کنید.',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                filled: true,
+                fillColor: Colors.white,
+              ),
+            ),
+
+            const SizedBox(height: 14),
+
             inputField('نام کسب‌وکار', nameController),
-
-            inputField(
-              'نام و نام خانوادگی صاحب کسب‌وکار',
-              ownerController,
-            ),
-
-            inputField(
-              'شماره تماس',
-              phoneController,
-              type: TextInputType.phone,
-            ),
 
             DropdownButtonFormField<String>(
               value: selectedCategory,
