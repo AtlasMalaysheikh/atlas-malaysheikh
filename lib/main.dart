@@ -864,20 +864,38 @@ class _BusinessSearchPageState extends State<BusinessSearchPage> {
     }
   }
 
-  List<dynamic> get filteredBusinesses {
-    final query = searchController.text.trim().toLowerCase();
+  String normalizePersian(String text) {
+    return text
+        .toLowerCase()
+        .replaceAll('ي', 'ی')
+        .replaceAll('ى', 'ی')
+        .replaceAll('ك', 'ک')
+        .replaceAll('ة', 'ه')
+        .replaceAll('أ', 'ا')
+        .replaceAll('إ', 'ا')
+        .replaceAll('آ', 'ا')
+        .replaceAll(RegExp(r'[\u064B-\u065F\u0670]'), '')
+        .replaceAll(RegExp(r'[\u200c\u200f\u200e]'), '')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+  }
 
-    if (query.isEmpty) return businesses;
+  List<dynamic> get filteredBusinesses {
+    final query = normalizePersian(searchController.text);
+
+    if (query.isEmpty) return [];
+
+    final words = query.split(' ').where((word) => word.isNotEmpty);
 
     return businesses.where((business) {
-      final searchableText = [
+      final searchableText = normalizePersian([
         business['name'],
         business['category'],
         business['address'],
         business['description'],
-      ].join(' ').toLowerCase();
+      ].where((value) => value != null).join(' '));
 
-      return searchableText.contains(query);
+      return words.every((word) => searchableText.contains(word));
     }).toList();
   }
 
