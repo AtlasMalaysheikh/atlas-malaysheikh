@@ -811,6 +811,7 @@ class _AdminPanelPageState extends State<AdminPanelPage> {
   }
 }
 
+
 class BusinessSearchPage extends StatefulWidget {
   const BusinessSearchPage({super.key});
 
@@ -825,6 +826,34 @@ class _BusinessSearchPageState extends State<BusinessSearchPage> {
   bool loading = true;
   String error = '';
   String submittedQuery = '';
+
+  int searchMode = 0;
+  String? selectedCategory;
+  String? selectedJob;
+
+  final List<String> categories = [
+    'کشاورزی و زراعت',
+    'دامداری و دامپروری',
+    'طیور و پرورش پرندگان',
+    'باغداری و گلخانه',
+    'صنایع غذایی و تولیدات خانگی',
+    'ساختمان و مصالح ساختمانی',
+    'تأسیسات، برق و لوله‌کشی',
+    'تعمیرات خودرو و ماشین‌آلات',
+    'خدمات فنی و مهندسی',
+    'فروشگاه‌ها و بازرگانی',
+    'پوشاک و خیاطی',
+    'صنایع دستی و هنرهای سنتی',
+    'حمل‌ونقل و خدمات خودرو',
+    'پزشکی و سلامت',
+    'آموزش و خدمات فرهنگی',
+    'رایانه و فناوری',
+    'آرایشگری و خدمات زیبایی',
+    'رستوران، غذا و پذیرایی',
+    'مشاغل آزاد و خدمات عمومی',
+    'کارگران و نیروی کار',
+    'سایر مشاغل',
+  ];
 
   @override
   void initState() {
@@ -843,21 +872,20 @@ class _BusinessSearchPageState extends State<BusinessSearchPage> {
           .get(Uri.parse('http://127.0.0.1:5000/businesses'))
           .timeout(const Duration(seconds: 15));
 
-      if (response.statusCode == 200) {
-        final data = jsonDecode(utf8.decode(response.bodyBytes));
-
-        if (!mounted) return;
-
-        setState(() {
-          businesses = data;
-          loading = false;
-        });
-      } else {
+      if (response.statusCode != 200) {
         throw Exception('خطا در دریافت اطلاعات: ${response.statusCode}');
       }
-    } catch (e) {
+
+      final data = jsonDecode(utf8.decode(response.bodyBytes));
+
       if (!mounted) return;
 
+      setState(() {
+        businesses = data;
+        loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
       setState(() {
         loading = false;
         error = 'ارتباط با سرور برقرار نشد.\n$e';
@@ -866,8 +894,7 @@ class _BusinessSearchPageState extends State<BusinessSearchPage> {
   }
 
   String normalizePersian(String text) {
-    return text
-        .toLowerCase()
+    return text.toLowerCase()
         .replaceAll('ي', 'ی')
         .replaceAll('ى', 'ی')
         .replaceAll('ك', 'ک')
@@ -881,25 +908,58 @@ class _BusinessSearchPageState extends State<BusinessSearchPage> {
         .trim();
   }
 
-  List<dynamic> get filteredBusinesses {
-    final query = normalizePersian(submittedQuery);
+  List<String> get availableJobs {
+    final Map<String, String> unique = {};
 
-    if (query.isEmpty) return [];
+    for (final business in businesses) {
+      final name = (business['name'] ?? '').toString().trim();
+      if (name.isEmpty) continue;
 
-    final words = query.split(' ').where((word) => word.isNotEmpty);
+      unique.putIfAbsent(normalizePersian(name), () => name);
+    }
 
-    return businesses.where((business) {
-      final searchableText = normalizePersian([
-        business['name'],
-        business['owner'],
-        business['category'],
-        business['description'],
-      ].where((value) => value != null).join(' '));
-
-      return words.every((word) => searchableText.contains(word));
-    }).toList();
+    final jobs = unique.values.toList();
+    jobs.sort((a, b) => a.compareTo(b));
+    return jobs;
   }
 
+  List<dynamic> get filteredBusinesses {
+    if (searchMode == 0) {
+      final query = normalizePersian(submittedQuery);
+      if (query.isEmpty) return [];
+
+      final words = query.split(' ').where((word) => word.isNotEmpty);
+
+      return businesses.where((business) {
+        final text = normalizePersian([
+          business['name'],
+          business['owner'],
+          business['category'],
+          business['description'],
+        ].where((value) => value != null).join(' '));
+
+        return words.every((word) => text.contains(word));
+      }).toList();
+    }
+
+    if (searchMode == 1) {
+      if (selectedCategory == null) return [];
+
+      return businesses.where((business) {
+        return normalizePersian(
+          (business['category'] ?? '').toString(),
+        ) == normalizePersian(selectedCategory!);
+      }).toList();
+    }
+
+    if (selectedJob == null) return [];
+
+    return businesses.where((business) {
+      return normalizePersian(
+        (business['name'] ?? '').toString(),
+      ) == normalizePersian(selectedJob!);
+    }).toList();
+  }
 
   void showDetails(dynamic business) {
     final phone = business['phone'];
@@ -907,48 +967,76 @@ class _BusinessSearchPageState extends State<BusinessSearchPage> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      builder: (context) {
-        return Directionality(
-          textDirection: TextDirection.rtl,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(22),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  business['name'] ?? '',
-                  style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF145A32),
-                  ),
+      builder: (context) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                business['name'] ?? '',
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF145A32),
                 ),
-                const SizedBox(height: 18),
-                Text('صاحب کسب‌وکار: ${business['owner'] ?? '-'}'),
+              ),
+              const SizedBox(height: 18),
+              Text('نام و نام خانوادگی: ${business['owner'] ?? '-'}'),
+              const SizedBox(height: 12),
+              Text('رسته شغلی: ${business['category'] ?? '-'}'),
+              const SizedBox(height: 12),
+              Text('نشانی: ${business['address'] ?? '-'}'),
+              const SizedBox(height: 12),
+              Text('توضیحات و تخصص‌ها: ${business['description'] ?? '-'}'),
+              if (phone != null && phone.toString().isNotEmpty) ...[
                 const SizedBox(height: 12),
-                Text('دسته شغلی: ${business['category'] ?? '-'}'),
-                const SizedBox(height: 12),
-                Text('نشانی: ${business['address'] ?? '-'}'),
-                const SizedBox(height: 12),
-                Text('توضیحات و تخصص‌ها: ${business['description'] ?? '-'}'),
-                if (phone != null && phone.toString().isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  SelectableText('شماره تماس: $phone'),
-                ],
-                const SizedBox(height: 24),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: const Text('بستن'),
-                  ),
-                ),
+                SelectableText('شماره تماس: $phone'),
               ],
-            ),
+              const SizedBox(height: 24),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('بستن'),
+                ),
+              ),
+            ],
           ),
-        );
-      },
+        ),
+      ),
+    );
+  }
+
+  Widget modeButton(String title, int mode, IconData icon) {
+    final selected = searchMode == mode;
+
+    return Expanded(
+      child: OutlinedButton.icon(
+        onPressed: () {
+          setState(() {
+            searchMode = mode;
+            submittedQuery = '';
+            selectedCategory = null;
+            selectedJob = null;
+            searchController.clear();
+          });
+        },
+        icon: Icon(icon, size: 18),
+        label: Text(title),
+        style: OutlinedButton.styleFrom(
+          backgroundColor: selected
+              ? const Color(0xFF145A32)
+              : Colors.white,
+          foregroundColor: selected
+              ? Colors.white
+              : const Color(0xFF145A32),
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+          side: const BorderSide(color: Color(0xFF145A32)),
+        ),
+      ),
     );
   }
 
@@ -960,6 +1048,8 @@ class _BusinessSearchPageState extends State<BusinessSearchPage> {
 
   @override
   Widget build(BuildContext context) {
+    final results = filteredBusinesses;
+
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
@@ -979,32 +1069,98 @@ class _BusinessSearchPageState extends State<BusinessSearchPage> {
         body: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.all(16),
-              child: TextField(
-                controller: searchController,
-                onSubmitted: (value) {
-                  setState(() => submittedQuery = value);
-                },
-                decoration: InputDecoration(
-                  hintText: 'نام شخص، کسب‌وکار یا تخصص را بنویسید',
-                  prefixIcon: const Icon(Icons.search),
-                  suffixIcon: IconButton(
-                    onPressed: () {
-                      setState(() {
-                        submittedQuery = searchController.text;
-                      });
-                    },
-                    icon: const Icon(Icons.search),
-                    tooltip: 'جست‌وجو',
-                  ),
-                  filled: true,
-                  fillColor: Colors.white,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
+              padding: const EdgeInsets.fromLTRB(12, 16, 12, 8),
+              child: Row(
+                children: [
+                  modeButton('آزاد', 0, Icons.search),
+                  const SizedBox(width: 6),
+                  modeButton('رسته', 1, Icons.category),
+                  const SizedBox(width: 6),
+                  modeButton('عنوان شغل', 2, Icons.work),
+                ],
+              ),
+            ),
+
+            if (searchMode == 0)
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: TextField(
+                  controller: searchController,
+                  onSubmitted: (value) {
+                    setState(() => submittedQuery = value);
+                  },
+                  decoration: InputDecoration(
+                    hintText: 'نام شخص، کسب‌وکار یا تخصص',
+                    prefixIcon: const Icon(Icons.search),
+                    suffixIcon: IconButton(
+                      onPressed: () {
+                        setState(() {
+                          submittedQuery = searchController.text;
+                        });
+                      },
+                      icon: const Icon(Icons.search),
+                    ),
+                    filled: true,
+                    fillColor: Colors.white,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
                   ),
                 ),
               ),
-            ),
+
+            if (searchMode == 1)
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: DropdownButtonFormField<String>(
+                  value: selectedCategory,
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    labelText: 'انتخاب رسته شغلی',
+                    filled: true,
+                    fillColor: Colors.white,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  items: categories.map((category) {
+                    return DropdownMenuItem<String>(
+                      value: category,
+                      child: Text(category),
+                    );
+                  }).toList(),
+                  onChanged: (value) {
+                    setState(() => selectedCategory = value);
+                  },
+                ),
+              ),
+
+            if (searchMode == 2)
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: DropdownButtonFormField<String>(
+                  value: selectedJob,
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    labelText: 'انتخاب عنوان شغل یا تخصص',
+                    filled: true,
+                    fillColor: Colors.white,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  items: availableJobs.map((job) {
+                    return DropdownMenuItem<String>(
+                      value: job,
+                      child: Text(job),
+                    );
+                  }).toList(),
+                  onChanged: (value) {
+                    setState(() => selectedJob = value);
+                  },
+                ),
+              ),
+
             Expanded(
               child: loading
                   ? const Center(child: CircularProgressIndicator())
@@ -1025,52 +1181,56 @@ class _BusinessSearchPageState extends State<BusinessSearchPage> {
                             ),
                           ),
                         )
-                      : submittedQuery.trim().isEmpty
+                      : ((searchMode == 0 && submittedQuery.trim().isEmpty) ||
+                         (searchMode == 1 && selectedCategory == null) ||
+                         (searchMode == 2 && selectedJob == null))
                           ? const Center(
-                              child: Text('نام شخص، کسب‌وکار یا تخصص را وارد کنید و جست‌وجو را بزنید.'),
+                              child: Text(
+                                'روش جست‌وجو را انتخاب و اطلاعات موردنظر را وارد کنید.',
+                                textAlign: TextAlign.center,
+                              ),
                             )
-                          : filteredBusinesses.isEmpty
-                              ? const Center(
-                                  child: Text('موردی پیدا نشد.'),
-                                )
-                          : ListView.builder(
-                              itemCount: filteredBusinesses.length,
-                              itemBuilder: (context, index) {
-                                final business = filteredBusinesses[index];
+                          : results.isEmpty
+                              ? const Center(child: Text('موردی پیدا نشد.'))
+                              : ListView.builder(
+                                  itemCount: results.length,
+                                  itemBuilder: (context, index) {
+                                    final business = results[index];
 
-                                return Card(
-                                  margin: const EdgeInsets.symmetric(
-                                    horizontal: 16,
-                                    vertical: 6,
-                                  ),
-                                  child: ListTile(
-                                    leading: const CircleAvatar(
-                                      backgroundColor: Color(0xFFE2EFE5),
-                                      child: Icon(
-                                        Icons.store,
-                                        color: Color(0xFF145A32),
+                                    return Card(
+                                      margin: const EdgeInsets.symmetric(
+                                        horizontal: 16,
+                                        vertical: 6,
                                       ),
-                                    ),
-                                    title: Text(
-                                      business['name'] ?? '',
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.bold,
+                                      child: ListTile(
+                                        leading: const CircleAvatar(
+                                          backgroundColor: Color(0xFFE2EFE5),
+                                          child: Icon(
+                                            Icons.store,
+                                            color: Color(0xFF145A32),
+                                          ),
+                                        ),
+                                        title: Text(
+                                          business['name'] ?? '',
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                        subtitle: Text(
+                                          'صاحب کسب‌وکار: ${business['owner'] ?? '-'}\n'
+                                          'رسته: ${business['category'] ?? '-'}\n'
+                                          'نشانی: ${business['address'] ?? '-'}',
+                                        ),
+                                        isThreeLine: true,
+                                        trailing: const Icon(
+                                          Icons.arrow_forward_ios,
+                                          size: 16,
+                                        ),
+                                        onTap: () => showDetails(business),
                                       ),
-                                    ),
-                                    subtitle: Text(
-                                      '${business['category'] ?? ''}\n'
-                                      '${business['address'] ?? ''}',
-                                    ),
-                                    isThreeLine: true,
-                                    trailing: const Icon(
-                                      Icons.arrow_forward_ios,
-                                      size: 16,
-                                    ),
-                                    onTap: () => showDetails(business),
-                                  ),
-                                );
-                              },
-                            ),
+                                    );
+                                  },
+                                ),
             ),
           ],
         ),
