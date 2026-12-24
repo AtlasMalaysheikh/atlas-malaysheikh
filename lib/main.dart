@@ -891,6 +891,7 @@ class _BusinessSearchPageState extends State<BusinessSearchPage> {
     return businesses.where((business) {
       final searchableText = normalizePersian([
         business['name'],
+        business['owner'],
         business['category'],
         business['description'],
       ].where((value) => value != null).join(' '));
@@ -899,14 +900,17 @@ class _BusinessSearchPageState extends State<BusinessSearchPage> {
     }).toList();
   }
 
+
   void showDetails(dynamic business) {
+    final phone = business['phone'];
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       builder: (context) {
         return Directionality(
           textDirection: TextDirection.rtl,
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.all(22),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -915,18 +919,24 @@ class _BusinessSearchPageState extends State<BusinessSearchPage> {
                 Text(
                   business['name'] ?? '',
                   style: const TextStyle(
-                    fontSize: 21,
+                    fontSize: 22,
                     fontWeight: FontWeight.bold,
                     color: Color(0xFF145A32),
                   ),
                 ),
-                const SizedBox(height: 15),
+                const SizedBox(height: 18),
+                Text('صاحب کسب‌وکار: ${business['owner'] ?? '-'}'),
+                const SizedBox(height: 12),
                 Text('دسته شغلی: ${business['category'] ?? '-'}'),
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
                 Text('نشانی: ${business['address'] ?? '-'}'),
-                const SizedBox(height: 10),
-                Text('توضیحات: ${business['description'] ?? '-'}'),
-                const SizedBox(height: 20),
+                const SizedBox(height: 12),
+                Text('توضیحات و تخصص‌ها: ${business['description'] ?? '-'}'),
+                if (phone != null && phone.toString().isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  SelectableText('شماره تماس: $phone'),
+                ],
+                const SizedBox(height: 24),
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
