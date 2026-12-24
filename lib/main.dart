@@ -824,6 +824,7 @@ class _BusinessSearchPageState extends State<BusinessSearchPage> {
   List<dynamic> businesses = [];
   bool loading = true;
   String error = '';
+  String submittedQuery = '';
 
   @override
   void initState() {
@@ -881,7 +882,7 @@ class _BusinessSearchPageState extends State<BusinessSearchPage> {
   }
 
   List<dynamic> get filteredBusinesses {
-    final query = normalizePersian(searchController.text);
+    final query = normalizePersian(submittedQuery);
 
     if (query.isEmpty) return [];
 
@@ -891,7 +892,6 @@ class _BusinessSearchPageState extends State<BusinessSearchPage> {
       final searchableText = normalizePersian([
         business['name'],
         business['category'],
-        business['address'],
         business['description'],
       ].where((value) => value != null).join(' '));
 
@@ -972,16 +972,20 @@ class _BusinessSearchPageState extends State<BusinessSearchPage> {
               padding: const EdgeInsets.all(16),
               child: TextField(
                 controller: searchController,
-                onChanged: (_) => setState(() {}),
+                onSubmitted: (value) {
+                  setState(() => submittedQuery = value);
+                },
                 decoration: InputDecoration(
-                  hintText: 'نام، تخصص، شغل یا نشانی را بنویسید',
+                  hintText: 'نام شخص، کسب‌وکار یا تخصص را بنویسید',
                   prefixIcon: const Icon(Icons.search),
                   suffixIcon: IconButton(
                     onPressed: () {
-                      searchController.clear();
-                      setState(() {});
+                      setState(() {
+                        submittedQuery = searchController.text;
+                      });
                     },
-                    icon: const Icon(Icons.close),
+                    icon: const Icon(Icons.search),
+                    tooltip: 'جست‌وجو',
                   ),
                   filled: true,
                   fillColor: Colors.white,
@@ -1011,10 +1015,14 @@ class _BusinessSearchPageState extends State<BusinessSearchPage> {
                             ),
                           ),
                         )
-                      : filteredBusinesses.isEmpty
+                      : submittedQuery.trim().isEmpty
                           ? const Center(
-                              child: Text('موردی پیدا نشد.'),
+                              child: Text('نام شخص، کسب‌وکار یا تخصص را وارد کنید و جست‌وجو را بزنید.'),
                             )
+                          : filteredBusinesses.isEmpty
+                              ? const Center(
+                                  child: Text('موردی پیدا نشد.'),
+                                )
                           : ListView.builder(
                               itemCount: filteredBusinesses.length,
                               itemBuilder: (context, index) {
