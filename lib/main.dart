@@ -1624,8 +1624,31 @@ class _BusinessSearchPageState extends State<BusinessSearchPage> {
     }).toList();
   }
 
-  void showDetails(dynamic business) {
+
+  Future<void> showDetails(dynamic business) async {
     final phone = business['phone'];
+    Map<String, dynamic>? profile;
+
+    final profileId = business['profile_id'];
+
+    if (profileId != null) {
+      try {
+        final response = await http.get(
+          Uri.parse('http://127.0.0.1:5000/profiles/$profileId'),
+        ).timeout(const Duration(seconds: 15));
+
+        if (response.statusCode == 200) {
+          final decoded = jsonDecode(response.body);
+          profile = Map<String, dynamic>.from(decoded);
+        }
+      } catch (_) {
+        profile = null;
+      }
+    }
+
+    if (!mounted) return;
+
+    final photoUrl = profile?['photo_url']?.toString();
 
     showModalBottomSheet(
       context: context,
@@ -1638,6 +1661,17 @@ class _BusinessSearchPageState extends State<BusinessSearchPage> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (photoUrl != null && photoUrl.isNotEmpty) ...[
+                Center(
+                  child: CircleAvatar(
+                    radius: 55,
+                    backgroundImage: NetworkImage(
+                      'http://127.0.0.1:5000$photoUrl',
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
               Text(
                 business['name'] ?? '',
                 style: const TextStyle(
