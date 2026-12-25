@@ -1673,21 +1673,27 @@ class _BusinessSearchPageState extends State<BusinessSearchPage> {
                               backgroundColor: Colors.black,
                               foregroundColor: Colors.white,
                             ),
-                            body: Center(
-                              child: InteractiveViewer(
-                                minScale: 1,
-                                maxScale: 4,
-                                child: Image.network(
-                                  'http://127.0.0.1:5000$photoUrl',
-                                  fit: BoxFit.contain,
-                                  errorBuilder: (context, error, stackTrace) {
-                                    return const Icon(
-                                      Icons.broken_image,
-                                      color: Colors.white,
-                                      size: 60,
-                                    );
-                                  },
-                                ),
+                            body: SizedBox.expand(
+                              child: LayoutBuilder(
+                                builder: (context, constraints) {
+                                  return InteractiveViewer(
+                                    minScale: 1,
+                                    maxScale: 4,
+                                    child: Image.network(
+                                      'http://127.0.0.1:5000$photoUrl',
+                                      width: constraints.maxWidth,
+                                      height: constraints.maxHeight,
+                                      fit: BoxFit.contain,
+                                      errorBuilder: (context, error, stackTrace) {
+                                        return const Icon(
+                                          Icons.broken_image,
+                                          color: Colors.white,
+                                          size: 60,
+                                        );
+                                      },
+                                    ),
+                                  );
+                                },
                               ),
                             ),
                           ),
