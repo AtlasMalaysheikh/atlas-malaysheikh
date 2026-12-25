@@ -2054,6 +2054,175 @@ class _MyProfilePageState extends State<MyProfilePage> {
     );
   }
 
+
+  Future<void> showEditProfileDialog(
+      Map<String, dynamic> profile) async {
+    final nameController = TextEditingController(
+      text: profile['full_name']?.toString() ?? '',
+    );
+    final bioController = TextEditingController(
+      text: profile['bio']?.toString() ?? '',
+    );
+    final addressController = TextEditingController(
+      text: profile['address']?.toString() ?? '',
+    );
+
+    bool allowPhone = profile['allow_phone'] == 1;
+    bool submitting = false;
+
+    await showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              title: const Text('ویرایش اطلاعات پروفایل'),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextField(
+                      controller: nameController,
+                      decoration: const InputDecoration(
+                        labelText: 'نام و نام خانوادگی',
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: bioController,
+                      maxLines: 3,
+                      decoration: const InputDecoration(
+                        labelText: 'معرفی و توضیحات',
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: addressController,
+                      decoration: const InputDecoration(
+                        labelText: 'نشانی',
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: allowPhone,
+                      title: const Text(
+                        'اجازه انتشار شماره موبایل',
+                      ),
+                      onChanged: (value) {
+                        setDialogState(() {
+                          allowPhone = value ?? false;
+                        });
+                      },
+                    ),
+                    const Text(
+                      'شماره موبایل فقط با رضایت شما منتشر می‌شود.',
+                      style: TextStyle(fontSize: 11),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: submitting
+                      ? null
+                      : () => Navigator.pop(dialogContext),
+                  child: const Text('انصراف'),
+                ),
+                ElevatedButton(
+                  onPressed: submitting
+                      ? null
+                      : () async {
+                          if (nameController.text.trim().isEmpty) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('نام نمی‌تواند خالی باشد'),
+                              ),
+                            );
+                            return;
+                          }
+
+                          setDialogState(() {
+                            submitting = true;
+                          });
+
+                          try {
+                            final response = await http.post(
+                              Uri.parse(
+                                '$serverUrl/profiles/$testProfileId/edit-request',
+                              ),
+                              headers: {
+                                'Content-Type': 'application/json',
+                              },
+                              body: jsonEncode({
+                                'full_name': nameController.text.trim(),
+                                'bio': bioController.text.trim(),
+                                'address': addressController.text.trim(),
+                                'allow_phone': allowPhone,
+                              }),
+                            ).timeout(const Duration(seconds: 15));
+
+                            final result =
+                                jsonDecode(response.body);
+
+                            if (response.statusCode == 201) {
+                              if (!mounted) return;
+
+                              Navigator.pop(dialogContext);
+
+                              setState(() {
+                                profileFuture = loadProfile();
+                              });
+
+                              ScaffoldMessenger.of(this.context)
+                                  .showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'درخواست ویرایش برای تأیید مدیر ارسال شد.',
+                                  ),
+                                ),
+                              );
+                            } else {
+                              throw Exception(
+                                result['error'] ??
+                                    'ثبت درخواست ناموفق بود',
+                              );
+                            }
+                          } catch (e) {
+                            setDialogState(() {
+                              submitting = false;
+                            });
+
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('خطا: $e'),
+                              ),
+                            );
+                          }
+                        },
+                  child: submitting
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                          ),
+                        )
+                      : const Text('ارسال درخواست'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    nameController.dispose();
+    bioController.dispose();
+    addressController.dispose();
+  }
+
   Widget buildProfile(Map<String, dynamic> data) {
     final profile = Map<String, dynamic>.from(data['profile'] ?? {});
     final businesses = List<Map<String, dynamic>>.from(
@@ -2120,6 +2289,20 @@ class _MyProfilePageState extends State<MyProfilePage> {
                       ? 'موبایل تأیید شده'
                       : 'موبایل هنوز تأیید نشده است',
                   style: const TextStyle(fontSize: 12),
+                ),
+                const SizedBox(height: 15),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: () => showEditProfileDialog(profile),
+                    icon: const Icon(Icons.edit),
+                    label: const Text('ویرایش پروفایل'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF145A32),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                    ),
+                  ),
                 ),
               ],
             ),
