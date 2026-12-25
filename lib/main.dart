@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:image_picker/image_picker.dart';
 
 void main() {
   runApp(const AtlasApp());
@@ -2395,6 +2396,84 @@ class _MyProfilePageState extends State<MyProfilePage> {
     addressController.dispose();
   }
 
+
+  Future<void> chooseAndUploadPhoto(ImageSource source) async {
+    try {
+      final picker = ImagePicker();
+      final image = await picker.pickImage(
+        source: source,
+        imageQuality: 80,
+        maxWidth: 1200,
+        maxHeight: 1200,
+      );
+
+      if (image == null) return;
+
+      final request = http.MultipartRequest(
+        'POST',
+        Uri.parse('$serverUrl/profiles/$testProfileId/photo'),
+      );
+
+      request.files.add(
+        await http.MultipartFile.fromPath('photo', image.path),
+      );
+
+      final streamed = await request.send().timeout(
+        const Duration(seconds: 45),
+      );
+
+      final response = await http.Response.fromStream(streamed);
+      final result = jsonDecode(response.body);
+
+      if (response.statusCode != 200) {
+        throw Exception(result['error'] ?? 'بارگذاری عکس ناموفق بود');
+      }
+
+      if (!mounted) return;
+
+      setState(() {
+        profileFuture = loadProfile();
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('عکس پروفایل با موفقیت ذخیره شد')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('خطا در بارگذاری عکس: $e')),
+      );
+    }
+  }
+
+  Future<void> showPhotoOptions() async {
+    await showModalBottomSheet(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Wrap(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.camera_alt),
+              title: const Text('گرفتن عکس با دوربین'),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                chooseAndUploadPhoto(ImageSource.camera);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library),
+              title: const Text('انتخاب عکس از گالری'),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                chooseAndUploadPhoto(ImageSource.gallery);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget buildProfile(Map<String, dynamic> data) {
     final profile = Map<String, dynamic>.from(data['profile'] ?? {});
     final businesses = List<Map<String, dynamic>>.from(
@@ -2436,10 +2515,62 @@ class _MyProfilePageState extends State<MyProfilePage> {
             padding: const EdgeInsets.all(20),
             child: Column(
               children: [
-                const CircleAvatar(
-                  radius: 38,
-                  backgroundColor: Color(0xFF145A32),
-                  child: Icon(Icons.person, size: 44, color: Colors.white),
+                Builder(
+                  builder: (context) {
+                    final photoPath = profile['photo_path']?.toString();
+                    final photoFile = (photoPath != null && photoPath.isNotEmpty)
+                        ? photoPath.split('/').last
+                        : null;
+
+                    return Column(
+                      children: [
+                        Stack(
+                          children: [
+                            CircleAvatar(
+                              radius: 52,
+                              backgroundColor: const Color(0xFFE0EEE5),
+                              backgroundImage: photoFile == null
+                                  ? null
+                                  : NetworkImage(
+                                      '$serverUrl/profile-photos/$photoFile',
+                                    ),
+                              child: photoFile == null
+                                  ? const Icon(
+                                      Icons.person,
+                                      size: 58,
+                                      color: Color(0xFF145A32),
+                                    )
+                                  : null,
+                            ),
+                            Positioned(
+                              bottom: 0,
+                              right: 0,
+                              child: CircleAvatar(
+                                radius: 17,
+                                backgroundColor: const Color(0xFF145A32),
+                                child: IconButton(
+                                  padding: EdgeInsets.zero,
+                                  iconSize: 18,
+                                  tooltip: 'تغییر عکس پروفایل',
+                                  onPressed: showPhotoOptions,
+                                  icon: const Icon(
+                                    Icons.camera_alt,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        TextButton.icon(
+                          onPressed: showPhotoOptions,
+                          icon: const Icon(Icons.photo_camera),
+                          label: const Text('انتخاب یا تغییر عکس'),
+                        ),
+                      ],
+                    );
+                  },
                 ),
                 const SizedBox(height: 12),
                 Text(
