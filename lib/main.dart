@@ -1663,10 +1663,42 @@ class _BusinessSearchPageState extends State<BusinessSearchPage> {
             children: [
               if (photoUrl != null && photoUrl.isNotEmpty) ...[
                 Center(
-                  child: CircleAvatar(
-                    radius: 55,
-                    backgroundImage: NetworkImage(
-                      'http://127.0.0.1:5000$photoUrl',
+                  child: GestureDetector(
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (context) => Scaffold(
+                            backgroundColor: Colors.black,
+                            appBar: AppBar(
+                              backgroundColor: Colors.black,
+                              foregroundColor: Colors.white,
+                            ),
+                            body: Center(
+                              child: InteractiveViewer(
+                                minScale: 1,
+                                maxScale: 4,
+                                child: Image.network(
+                                  'http://127.0.0.1:5000$photoUrl',
+                                  fit: BoxFit.contain,
+                                  errorBuilder: (context, error, stackTrace) {
+                                    return const Icon(
+                                      Icons.broken_image,
+                                      color: Colors.white,
+                                      size: 60,
+                                    );
+                                  },
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                    child: CircleAvatar(
+                      radius: 55,
+                      backgroundImage: NetworkImage(
+                        'http://127.0.0.1:5000$photoUrl',
+                      ),
                     ),
                   ),
                 ),
