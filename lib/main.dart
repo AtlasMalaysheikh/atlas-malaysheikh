@@ -1902,8 +1902,309 @@ class _BusinessSearchPageState extends State<BusinessSearchPage> {
 }
 
 
-class MyProfilePage extends StatelessWidget {
+
+class MyProfilePage extends StatefulWidget {
   const MyProfilePage({super.key});
+
+  @override
+  State<MyProfilePage> createState() => _MyProfilePageState();
+}
+
+class _MyProfilePageState extends State<MyProfilePage> {
+  static const String serverUrl = 'http://127.0.0.1:5000';
+  static const int testProfileId = 2;
+
+  late Future<Map<String, dynamic>> profileFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    profileFuture = loadProfile();
+  }
+
+  Future<Map<String, dynamic>> loadProfile() async {
+    final response = await http.get(
+      Uri.parse('$serverUrl/profiles/$testProfileId/private'),
+    ).timeout(const Duration(seconds: 15));
+
+    if (response.statusCode != 200) {
+      throw Exception('دریافت اطلاعات پروفایل ناموفق بود');
+    }
+
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
+  String statusTitle(dynamic status) {
+    switch (status?.toString()) {
+      case 'approved':
+        return 'تأیید شده';
+      case 'pending':
+        return 'در انتظار تأیید';
+      case 'rejected':
+        return 'رد شده';
+      case 'deleted':
+        return 'حذف شده';
+      default:
+        return status?.toString() ?? 'نامشخص';
+    }
+  }
+
+  Color statusColor(dynamic status) {
+    switch (status?.toString()) {
+      case 'approved':
+        return Colors.green;
+      case 'pending':
+        return Colors.orange;
+      case 'rejected':
+      case 'deleted':
+        return Colors.red;
+      default:
+        return Colors.grey;
+    }
+  }
+
+  Widget sectionTitle(String title, IconData icon, int count) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 22, bottom: 10),
+      child: Row(
+        children: [
+          Icon(icon, color: const Color(0xFF145A32)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              title,
+              style: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+          CircleAvatar(
+            radius: 13,
+            backgroundColor: const Color(0xFFE0EEE5),
+            child: Text(
+              '$count',
+              style: const TextStyle(
+                color: Color(0xFF145A32),
+                fontSize: 12,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget statusChip(dynamic status) {
+    final color = statusColor(status);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.12),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        statusTitle(status),
+        style: TextStyle(
+          color: color,
+          fontSize: 11,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+    );
+  }
+
+  Widget businessCard(Map<String, dynamic> item) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 9),
+      child: ListTile(
+        leading: const CircleAvatar(
+          backgroundColor: Color(0xFFE0EEE5),
+          child: Icon(Icons.store, color: Color(0xFF145A32)),
+        ),
+        title: Text(
+          item['name']?.toString() ?? 'بدون عنوان',
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: 5),
+          child: Text(
+            '${item['category'] ?? 'بدون دسته‌بندی'}',
+          ),
+        ),
+        trailing: statusChip(item['status']),
+      ),
+    );
+  }
+
+  Widget simpleCard({
+    required IconData icon,
+    required String title,
+    String? subtitle,
+    dynamic status,
+  }) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 9),
+      child: ListTile(
+        leading: Icon(icon, color: const Color(0xFF145A32)),
+        title: Text(title),
+        subtitle: subtitle == null ? null : Text(subtitle),
+        trailing: status == null ? null : statusChip(status),
+      ),
+    );
+  }
+
+  Widget buildProfile(Map<String, dynamic> data) {
+    final profile = Map<String, dynamic>.from(data['profile'] ?? {});
+    final businesses = List<Map<String, dynamic>>.from(
+      (data['businesses'] ?? []).map(
+        (item) => Map<String, dynamic>.from(item),
+      ),
+    );
+    final skills = List<Map<String, dynamic>>.from(
+      (data['skills'] ?? []).map(
+        (item) => Map<String, dynamic>.from(item),
+      ),
+    );
+    final roles = List<Map<String, dynamic>>.from(
+      (data['roles'] ?? []).map(
+        (item) => Map<String, dynamic>.from(item),
+      ),
+    );
+    final activities = List<Map<String, dynamic>>.from(
+      (data['activities'] ?? []).map(
+        (item) => Map<String, dynamic>.from(item),
+      ),
+    );
+
+    final approved = businesses.where(
+      (item) => item['status'] == 'approved',
+    ).length;
+    final pending = businesses.where(
+      (item) => item['status'] == 'pending',
+    ).length;
+    final deleted = businesses.where(
+      (item) => item['status'] == 'deleted',
+    ).length;
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              children: [
+                const CircleAvatar(
+                  radius: 38,
+                  backgroundColor: Color(0xFF145A32),
+                  child: Icon(Icons.person, size: 44, color: Colors.white),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  profile['full_name']?.toString() ?? 'بدون نام',
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text('شناسه پروفایل: ${profile['id']}'),
+                const SizedBox(height: 8),
+                Text('شماره موبایل: ${profile['phone'] ?? 'ثبت نشده'}'),
+                const SizedBox(height: 8),
+                statusChip(profile['status']),
+                const SizedBox(height: 8),
+                Text(
+                  profile['phone_verified'] == 1
+                      ? 'موبایل تأیید شده'
+                      : 'موبایل هنوز تأیید نشده است',
+                  style: const TextStyle(fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+        ),
+        sectionTitle('خلاصه کسب‌وکارهای من', Icons.analytics_outlined,
+            businesses.length),
+        Row(
+          children: [
+            Expanded(child: _countBox('تأییدشده', approved, Colors.green)),
+            const SizedBox(width: 7),
+            Expanded(child: _countBox('در انتظار', pending, Colors.orange)),
+            const SizedBox(width: 7),
+            Expanded(child: _countBox('حذف‌شده', deleted, Colors.red)),
+          ],
+        ),
+        sectionTitle('کسب‌وکارهای من', Icons.store_outlined,
+            businesses.length),
+        if (businesses.isEmpty)
+          const Text('هنوز کسب‌وکاری ثبت نشده است.'),
+        ...businesses.map(businessCard),
+        sectionTitle('مهارت‌ها و تخصص‌های من', Icons.handyman_outlined,
+            skills.length),
+        if (skills.isEmpty)
+          const Text('هنوز تخصصی ثبت نشده است.'),
+        ...skills.map((item) => simpleCard(
+              icon: Icons.build_outlined,
+              title: item['skill_name']?.toString() ?? '',
+              subtitle: item['description']?.toString(),
+              status: item['status'],
+            )),
+        sectionTitle('نقش‌های من در اطلس', Icons.badge_outlined,
+            roles.length),
+        if (roles.isEmpty)
+          const Text('هنوز نقشی ثبت نشده است.'),
+        ...roles.map((item) => simpleCard(
+              icon: Icons.person_outline,
+              title: item['role']?.toString() ?? '',
+            )),
+        sectionTitle('سایر فعالیت‌های من', Icons.list_alt,
+            activities.length),
+        if (activities.isEmpty)
+          const Text('هنوز فعالیت ماژولی ثبت نشده است.'),
+        ...activities.map((item) => simpleCard(
+              icon: Icons.assignment_outlined,
+              title: item['title']?.toString() ?? 'فعالیت',
+              subtitle: statusTitle(item['status']),
+            )),
+        const SizedBox(height: 20),
+        OutlinedButton.icon(
+          onPressed: () {
+            setState(() {
+              profileFuture = loadProfile();
+            });
+          },
+          icon: const Icon(Icons.refresh),
+          label: const Text('به‌روزرسانی اطلاعات'),
+        ),
+      ],
+    );
+  }
+
+  Widget _countBox(String title, int count, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 5),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.10),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        children: [
+          Text(
+            '$count',
+            style: TextStyle(
+              color: color,
+              fontSize: 21,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(title, style: const TextStyle(fontSize: 11)),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1920,73 +2221,46 @@ class MyProfilePage extends StatelessWidget {
           iconTheme: const IconThemeData(color: Colors.white),
           centerTitle: true,
         ),
-        body: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            const CircleAvatar(
-              radius: 42,
-              backgroundColor: Color(0xFF145A32),
-              child: Icon(Icons.person, size: 48, color: Colors.white),
-            ),
-            const SizedBox(height: 18),
-            const Text(
-              'پروفایل مرکزی من',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 20),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(18),
-                child: Column(
-                  children: const [
-                    Icon(Icons.lock_outline,
-                        size: 38, color: Color(0xFF145A32)),
-                    SizedBox(height: 12),
-                    Text(
-                      'ورود به پروفایل هنوز فعال نشده است',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
+        body: FutureBuilder<Map<String, dynamic>>(
+          future: profileFuture,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator());
+            }
+
+            if (snapshot.hasError) {
+              return Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.cloud_off, size: 48),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'دریافت اطلاعات پروفایل ناموفق بود.',
+                        textAlign: TextAlign.center,
                       ),
-                    ),
-                    SizedBox(height: 12),
-                    Text(
-                      'برای حفاظت از اطلاعات شخصی، مشاهده و ویرایش پروفایل '
-                      'پس از راه‌اندازی تأیید شماره موبایل فعال خواهد شد.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 14, height: 1.8),
-                    ),
-                  ],
+                      const SizedBox(height: 12),
+                      ElevatedButton(
+                        onPressed: () {
+                          setState(() {
+                            profileFuture = loadProfile();
+                          });
+                        },
+                        child: const Text('تلاش دوباره'),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            const Card(
-              child: ListTile(
-                leading: Icon(Icons.badge_outlined),
-                title: Text('اطلاعات هویتی و نام اصلی'),
-                subtitle: Text('مدیریت از طریق پروفایل مرکزی'),
-              ),
-            ),
-            const Card(
-              child: ListTile(
-                leading: Icon(Icons.store_outlined),
-                title: Text('کسب‌وکارهای من'),
-                subtitle: Text('فعالیت‌های متصل به پروفایل'),
-              ),
-            ),
-            const Card(
-              child: ListTile(
-                leading: Icon(Icons.handyman_outlined),
-                title: Text('مهارت‌ها و تخصص‌های من'),
-                subtitle: Text('مهارت‌های ثبت‌شده در اطلس'),
-              ),
-            ),
-          ],
+              );
+            }
+
+            return buildProfile(snapshot.data!);
+          },
         ),
       ),
     );
   }
 }
+
