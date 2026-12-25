@@ -1634,7 +1634,7 @@ class _BusinessSearchPageState extends State<BusinessSearchPage> {
     if (profileId != null) {
       try {
         final response = await http.get(
-          Uri.parse('http://127.0.0.1:5000/profiles/$profileId'),
+          Uri.parse('http://127.0.0.1:5000/profiles/$profileId/photo'),
         ).timeout(const Duration(seconds: 15));
 
         if (response.statusCode == 200) {
