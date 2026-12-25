@@ -2598,21 +2598,64 @@ class _MyProfilePageState extends State<MyProfilePage> {
                       children: [
                         Stack(
                           children: [
-                            CircleAvatar(
-                              radius: 52,
-                              backgroundColor: const Color(0xFFE0EEE5),
-                              backgroundImage: photoFile == null
+                            GestureDetector(
+                              onTap: photoFile == null
                                   ? null
-                                  : NetworkImage(
-                                      '$serverUrl/profile-photos/$photoFile',
-                                    ),
-                              child: photoFile == null
-                                  ? const Icon(
-                                      Icons.person,
-                                      size: 58,
-                                      color: Color(0xFF145A32),
-                                    )
-                                  : null,
+                                  : () {
+                                      Navigator.of(context).push(
+                                        MaterialPageRoute(
+                                          builder: (context) => Scaffold(
+                                            backgroundColor: Colors.black,
+                                            appBar: AppBar(
+                                              backgroundColor: Colors.black,
+                                              foregroundColor: Colors.white,
+                                            ),
+                                            body: SizedBox.expand(
+                                              child: LayoutBuilder(
+                                                builder: (context, constraints) {
+                                                  return InteractiveViewer(
+                                                    minScale: 1,
+                                                    maxScale: 4,
+                                                    child: Image.network(
+                                                      '$serverUrl/profile-photos/$photoFile',
+                                                      width: constraints.maxWidth,
+                                                      height: constraints.maxHeight,
+                                                      fit: BoxFit.contain,
+                                                      filterQuality: FilterQuality.high,
+                                                      errorBuilder: (context, error, stackTrace) {
+                                                        return const Center(
+                                                          child: Icon(
+                                                            Icons.broken_image,
+                                                            color: Colors.white,
+                                                            size: 60,
+                                                          ),
+                                                        );
+                                                      },
+                                                    ),
+                                                  );
+                                                },
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      );
+                                    },
+                              child: CircleAvatar(
+                                radius: 52,
+                                backgroundColor: const Color(0xFFE0EEE5),
+                                backgroundImage: photoFile == null
+                                    ? null
+                                    : NetworkImage(
+                                        '$serverUrl/profile-photos/$photoFile',
+                                      ),
+                                child: photoFile == null
+                                    ? const Icon(
+                                        Icons.person,
+                                        size: 58,
+                                        color: Color(0xFF145A32),
+                                      )
+                                    : null,
+                              ),
                             ),
                             Positioned(
                               bottom: 0,
