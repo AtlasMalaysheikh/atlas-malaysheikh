@@ -2014,6 +2014,158 @@ class _MyProfilePageState extends State<MyProfilePage> {
     );
   }
 
+
+  Future<void> showEditBusinessDialog(Map<String, dynamic> item) async {
+    final name = TextEditingController(text: item['name']?.toString() ?? '');
+    final owner = TextEditingController(text: item['owner']?.toString() ?? '');
+    final phone = TextEditingController(text: item['phone']?.toString() ?? '');
+    final category = TextEditingController(text: item['category']?.toString() ?? '');
+    final address = TextEditingController(text: item['address']?.toString() ?? '');
+    final description = TextEditingController(text: item['description']?.toString() ?? '');
+    bool allowPhone = item['allow_phone'] == 1 || item['allow_phone'] == true;
+    bool submitting = false;
+
+    await showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('درخواست ویرایش کسب‌وکار'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(controller: name, decoration: const InputDecoration(labelText: 'نام کسب‌وکار')),
+                TextField(controller: owner, decoration: const InputDecoration(labelText: 'نام صاحب کسب‌وکار')),
+                TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'شماره تماس')),
+                TextField(controller: category, decoration: const InputDecoration(labelText: 'دسته‌بندی')),
+                TextField(controller: address, decoration: const InputDecoration(labelText: 'نشانی')),
+                TextField(controller: description, maxLines: 3, decoration: const InputDecoration(labelText: 'توضیحات')),
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: allowPhone,
+                  title: const Text('اجازه انتشار شماره تماس'),
+                  onChanged: (v) => setDialogState(() => allowPhone = v ?? false),
+                ),
+                const Text(
+                  'اطلاعات جدید پس از تأیید مدیر جایگزین اطلاعات فعلی می‌شود.',
+                  style: TextStyle(fontSize: 11),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: submitting ? null : () => Navigator.pop(dialogContext),
+              child: const Text('انصراف'),
+            ),
+            ElevatedButton(
+              onPressed: submitting ? null : () async {
+                if (name.text.trim().isEmpty || category.text.trim().isEmpty) {
+                  ScaffoldMessenger.of(this.context).showSnackBar(
+                    const SnackBar(content: Text('نام و دسته‌بندی الزامی است')),
+                  );
+                  return;
+                }
+                setDialogState(() => submitting = true);
+                try {
+                  final response = await http.post(
+                    Uri.parse('$serverUrl/businesses/${item['id']}/edit-request'),
+                    headers: {'Content-Type': 'application/json'},
+                    body: jsonEncode({
+                      'profile_id': testProfileId,
+                      'name': name.text.trim(),
+                      'owner': owner.text.trim(),
+                      'phone': phone.text.trim(),
+                      'category': category.text.trim(),
+                      'address': address.text.trim(),
+                      'description': description.text.trim(),
+                      'allow_phone': allowPhone ? 1 : 0,
+                    }),
+                  ).timeout(const Duration(seconds: 15));
+
+                  final result = jsonDecode(response.body);
+                  if (response.statusCode == 201) {
+                    if (!mounted) return;
+                    Navigator.pop(dialogContext);
+                    setState(() => profileFuture = loadProfile());
+                    ScaffoldMessenger.of(this.context).showSnackBar(
+                      const SnackBar(content: Text('درخواست ویرایش برای بررسی مدیر ارسال شد.')),
+                    );
+                  } else {
+                    throw Exception(result['error'] ?? 'ثبت درخواست ناموفق بود');
+                  }
+                } catch (e) {
+                  setDialogState(() => submitting = false);
+                  ScaffoldMessenger.of(this.context).showSnackBar(
+                    SnackBar(content: Text('خطا: $e')),
+                  );
+                }
+              },
+              child: submitting
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Text('ارسال درخواست'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    name.dispose();
+    owner.dispose();
+    phone.dispose();
+    category.dispose();
+    address.dispose();
+    description.dispose();
+  }
+
+  Future<void> deleteBusiness(Map<String, dynamic> item) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('حذف کسب‌وکار'),
+        content: Text('آیا از حذف «${item['name']}» اطمینان داری؟'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('انصراف'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('حذف شود'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    try {
+      final response = await http.post(
+        Uri.parse('$serverUrl/businesses/${item['id']}/delete-request'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'profile_id': testProfileId}),
+      ).timeout(const Duration(seconds: 15));
+
+      final result = jsonDecode(response.body);
+      if (response.statusCode == 200) {
+        if (!mounted) return;
+        setState(() => profileFuture = loadProfile());
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('کسب‌وکار حذف شد و سابقه آن حفظ گردید.')),
+        );
+      } else {
+        throw Exception(result['error'] ?? 'حذف انجام نشد');
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('خطا در حذف: $e')),
+      );
+    }
+  }
+
   Widget businessCard(Map<String, dynamic> item) {
     return Card(
       margin: const EdgeInsets.only(bottom: 9),
@@ -2026,13 +2178,33 @@ class _MyProfilePageState extends State<MyProfilePage> {
           item['name']?.toString() ?? 'بدون عنوان',
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
-        subtitle: Padding(
-          padding: const EdgeInsets.only(top: 5),
-          child: Text(
-            '${item['category'] ?? 'بدون دسته‌بندی'}',
+        subtitle: Text(item['category']?.toString() ?? 'بدون دسته‌بندی'),
+        trailing: SizedBox(
+          width: 112,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              statusChip(item['status']),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  IconButton(
+                    tooltip: 'ویرایش',
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.edit, color: Colors.blue),
+                    onPressed: () => showEditBusinessDialog(item),
+                  ),
+                  IconButton(
+                    tooltip: 'حذف',
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.delete_outline, color: Colors.red),
+                    onPressed: () => deleteBusiness(item),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
-        trailing: statusChip(item['status']),
       ),
     );
   }
