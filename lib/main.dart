@@ -112,7 +112,7 @@ class HomePage extends StatelessWidget {
           child: LayoutBuilder(
             builder: (context, constraints) {
               final cardHeight =
-                  ((constraints.maxHeight - 235) / 4).clamp(58.0, 76.0);
+                  ((constraints.maxHeight - 235) / 4).clamp(68.0, 88.0);
 
               return ListView(
                 padding: const EdgeInsets.fromLTRB(10, 7, 10, 8),
@@ -131,8 +131,8 @@ class HomePage extends StatelessWidget {
                       children: [
                         Image.asset(
                           'assets/images/atlas_roosta_logo.png',
-                          width: 76,
-                          height: 76,
+                          width: 84,
+                          height: 84,
                           fit: BoxFit.contain,
                         ),
                         const SizedBox(width: 10),
@@ -146,7 +146,7 @@ class HomePage extends StatelessWidget {
                                 maxLines: 2,
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
-                                  fontSize: 17,
+                                  fontSize: 19,
                                   fontWeight: FontWeight.w900,
                                   color: navy,
                                 ),
@@ -157,7 +157,7 @@ class HomePage extends StatelessWidget {
                                 maxLines: 2,
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
-                                  fontSize: 11,
+                                  fontSize: 13,
                                   height: 1.4,
                                   color: green,
                                   fontWeight: FontWeight.w600,
@@ -186,7 +186,20 @@ class HomePage extends StatelessWidget {
                       final item = items[index];
                       final color = item['color'] as Color;
 
-                      return Material(
+                      return TweenAnimationBuilder<double>(
+                        tween: Tween(begin: 0.0, end: 1.0),
+                        duration: Duration(milliseconds: 450 + index * 65),
+                        curve: Curves.easeOutCubic,
+                        builder: (context, value, child) {
+                          return Opacity(
+                            opacity: value,
+                            child: Transform.translate(
+                              offset: Offset(0, (1 - value) * 14),
+                              child: child,
+                            ),
+                          );
+                        },
+                        child: Material(
                         color: color,
                         borderRadius: BorderRadius.circular(13),
                         child: InkWell(
@@ -210,7 +223,7 @@ class HomePage extends StatelessWidget {
                               children: [
                                 Icon(
                                   item['icon'] as IconData,
-                                  size: 25,
+                                  size: 29,
                                   color: navy,
                                 ),
                                 const SizedBox(width: 5),
@@ -221,8 +234,8 @@ class HomePage extends StatelessWidget {
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
-                                      fontSize: 12.5,
-                                      height: 1.2,
+                                      fontSize: 14.5,
+                                      height: 1.25,
                                       fontWeight: FontWeight.bold,
                                       color: Color(0xFF263746),
                                     ),
@@ -231,6 +244,7 @@ class HomePage extends StatelessWidget {
                               ],
                             ),
                           ),
+                        ),
                         ),
                       );
                     },
@@ -267,7 +281,7 @@ class HomePage extends StatelessWidget {
                                 'ویترین کسب‌وکارهای روستا',
                                 style: TextStyle(
                                   color: Colors.white,
-                                  fontSize: 13,
+                                  fontSize: 15,
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
@@ -276,7 +290,7 @@ class HomePage extends StatelessWidget {
                                 'معرفی کسب‌وکارها و تولیدات محلی',
                                 style: TextStyle(
                                   color: Colors.white70,
-                                  fontSize: 10,
+                                  fontSize: 12,
                                 ),
                               ),
                             ],
@@ -304,7 +318,7 @@ class HomePage extends StatelessWidget {
                       );
                     },
                     icon: const Icon(Icons.public, size: 19),
-                    label: const Text('جست‌وجو در اطلس‌های دیگر'),
+                    label: const Text('جست‌وجو در اطلس‌های دیگر', style: TextStyle(fontSize: 14)),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: navy,
                       side: const BorderSide(color: gold),
@@ -332,36 +346,10 @@ class HomePage extends StatelessWidget {
                           ),
                           label: const Text(
                             'مدیریت اطلاعات من',
-                            style: TextStyle(fontSize: 11),
+                            style: TextStyle(fontSize: 14),
                           ),
                           style: OutlinedButton.styleFrom(
                             foregroundColor: green,
-                            padding: const EdgeInsets.symmetric(vertical: 7),
-                            minimumSize: const Size.fromHeight(34),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 7),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => AdminLoginPage(),
-                              ),
-                            );
-                          },
-                          icon: const Icon(
-                            Icons.admin_panel_settings_outlined,
-                            size: 18,
-                          ),
-                          label: const Text(
-                            'پنل مدیریت',
-                            style: TextStyle(fontSize: 11),
-                          ),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: navy,
                             padding: const EdgeInsets.symmetric(vertical: 7),
                             minimumSize: const Size.fromHeight(34),
                           ),
