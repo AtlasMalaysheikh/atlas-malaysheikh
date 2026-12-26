@@ -108,6 +108,10 @@ jobs:
         working-directory: source
         run: flutter pub get
 
+      - name: Generate app launcher icons
+        working-directory: source
+        run: dart run flutter_launcher_icons
+
       - name: Build APK
         working-directory: source
         run: flutter build apk --release
