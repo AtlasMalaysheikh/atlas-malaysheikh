@@ -70,14 +70,14 @@ class HomePage extends StatelessWidget {
     const gold = Color(0xFFC69A42);
 
     final items = <Map<String, dynamic>>[
-      {'title': 'ثبت کسب‌وکار', 'icon': Icons.add_business, 'color': Color(0xFFEAF3EC)},
-      {'title': 'جست‌وجوی مشاغل', 'icon': Icons.search, 'color': Color(0xFFEAF0F8)},
-      {'title': 'جویای کار هستم', 'icon': Icons.person_search, 'color': Color(0xFFFFF3E2)},
-      {'title': 'نیروی کار می‌خواهم', 'icon': Icons.groups, 'color': Color(0xFFF2ECF8)},
-      {'title': 'بانک اطلاعات افراد و مشاغل', 'icon': Icons.people_alt, 'color': Color(0xFFE8F4F4)},
-      {'title': 'بازار محلی', 'icon': Icons.storefront, 'color': Color(0xFFFFF0EC)},
-      {'title': 'خدمات و امکانات روستا', 'icon': Icons.home_work, 'color': Color(0xFFF1F1E7)},
-      {'title': 'مشارکت و پیشنهادهای مردمی', 'icon': Icons.volunteer_activism, 'color': Color(0xFFF8EDF1)},
+      {'title': 'ثبت کسب‌وکار', 'icon': Icons.add_business, 'color': Color(0xFFDCEDE3)},
+      {'title': 'جست‌وجوی مشاغل', 'icon': Icons.search, 'color': Color(0xFFDDE8F5)},
+      {'title': 'جویای کار هستم', 'icon': Icons.person_search, 'color': Color(0xFFF9EBD5)},
+      {'title': 'نیروی کار می‌خواهم', 'icon': Icons.groups, 'color': Color(0xFFECE3F4)},
+      {'title': 'بانک اطلاعات افراد و مشاغل', 'icon': Icons.people_alt, 'color': Color(0xFFDCEEEE)},
+      {'title': 'بازار محلی', 'icon': Icons.storefront, 'color': Color(0xFFF7E4DE)},
+      {'title': 'خدمات و امکانات روستا', 'icon': Icons.home_work, 'color': Color(0xFFEAEBD9)},
+      {'title': 'مشارکت و پیشنهادهای مردمی', 'icon': Icons.volunteer_activism, 'color': Color(0xFFF1E2E9)},
     ];
 
     return Directionality(
@@ -107,10 +107,10 @@ class HomePage extends StatelessWidget {
           ],
         ),
         body: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
           children: [
             Container(
-              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(20),
@@ -127,20 +127,20 @@ class HomePage extends StatelessWidget {
                 children: [
                   Image.asset(
                     'assets/images/atlas_roosta_logo.png',
-                    height: 145,
+                    height: 95,
                     fit: BoxFit.contain,
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 5),
                   const Text(
                     'اطلس مشاغل مالای‌شیخ',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontSize: 23,
+                      fontSize: 20,
                       fontWeight: FontWeight.w900,
                       color: navy,
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 5),
                   const Text(
                     'شناخت ظرفیت‌ها، شکوفایی توانمندی‌ها، گسترش فرصت‌ها.',
                     textAlign: TextAlign.center,
@@ -155,7 +155,7 @@ class HomePage extends StatelessWidget {
               ),
             ),
 
-            const SizedBox(height: 16),
+            const SizedBox(height: 9),
 
             TextField(
               readOnly: true,
@@ -177,12 +177,12 @@ class HomePage extends StatelessWidget {
               ),
             ),
 
-            const SizedBox(height: 18),
+            const SizedBox(height: 9),
 
             const Text(
               'بخش‌های اطلس',
               style: TextStyle(
-                fontSize: 17,
+                fontSize: 16,
                 fontWeight: FontWeight.bold,
                 color: navy,
               ),
@@ -197,38 +197,38 @@ class HomePage extends StatelessWidget {
                 crossAxisCount: 2,
                 crossAxisSpacing: 10,
                 mainAxisSpacing: 10,
-                childAspectRatio: 1.55,
+                childAspectRatio: 1.72,
               ),
               itemBuilder: (context, index) {
                 final item = items[index];
                 return Material(
-                  color: Colors.white,
+                  color: item['color'] as Color,
                   borderRadius: BorderRadius.circular(16),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(16),
                     onTap: () => openPage(context, item['title'] as String),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 9,
+                        horizontal: 6,
+                        vertical: 5,
                       ),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: const Color(0xFFEAE9E2)),
+                        border: Border.all(color: const Color(0xFFD9DED8)),
                       ),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Container(
-                            width: 43,
-                            height: 43,
+                            width: 39,
+                            height: 39,
                             decoration: BoxDecoration(
                               color: item['color'] as Color,
                               borderRadius: BorderRadius.circular(13),
                             ),
                             child: Icon(
                               item['icon'] as IconData,
-                              size: 27,
+                              size: 25,
                               color: navy,
                             ),
                           ),
@@ -239,7 +239,7 @@ class HomePage extends StatelessWidget {
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontSize: 12.5,
+                              fontSize: 14,
                               height: 1.4,
                               fontWeight: FontWeight.bold,
                               color: Color(0xFF263746),
@@ -253,7 +253,7 @@ class HomePage extends StatelessWidget {
               },
             ),
 
-            const SizedBox(height: 18),
+            const SizedBox(height: 9),
 
             Container(
               padding: const EdgeInsets.all(15),
@@ -297,7 +297,7 @@ class HomePage extends StatelessWidget {
               ),
             ),
 
-            const SizedBox(height: 12),
+            const SizedBox(height: 6),
 
             OutlinedButton.icon(
               onPressed: () {
@@ -317,7 +317,7 @@ class HomePage extends StatelessWidget {
               ),
             ),
 
-            const SizedBox(height: 8),
+            const SizedBox(height: 5),
 
             Row(
               children: [
