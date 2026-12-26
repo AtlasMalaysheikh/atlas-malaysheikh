@@ -7,13 +7,61 @@ on:
       - main
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Update project context metadata
+        env:
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          from datetime import datetime, timezone
+
+          path = Path("PROJECT_CONTEXT.md")
+          content = path.read_text(encoding="utf-8")
+
+          start = "<!-- AUTO-STATUS-START -->"
+          end = "<!-- AUTO-STATUS-END -->"
+
+          block = (
+              start + "\n"
+              + "آخرین به‌روزرسانی فنی: "
+              + datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC") + "\n"
+              + "آخرین کامیت: " + os.environ["COMMIT_SHA"] + "\n"
+              + end
+          )
+
+          if start in content and end in content:
+              before = content.split(start)[0]
+              after = content.split(end, 1)[1]
+              content = before + block + after
+          else:
+              content = content.rstrip() + "\n\n" + block + "\n"
+
+          path.write_text(content, encoding="utf-8")
+          PY
+
+      - name: Commit context update
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --quiet -- PROJECT_CONTEXT.md; then
+            git add PROJECT_CONTEXT.md
+            git commit -m "[skip ci] Update project context metadata"
+            git push origin HEAD:main
+          fi
+
       - name: Download source
         run: |
           mkdir source
