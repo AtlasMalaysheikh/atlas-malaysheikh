@@ -29,19 +29,23 @@ class AtlasApp extends StatelessWidget {
 }
 
 
+
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
 
   void openPage(BuildContext context, String title) {
     Widget? page;
 
-    if (title == 'ثبت کسب‌وکار') {
-      page = const BusinessFormPage();
-    } else if (title == 'جست‌وجوی مشاغل' ||
-        title == 'بانک افراد و مشاغل') {
-      page = const BusinessSearchPage();
-    } else if (title == 'مدیریت اطلاعات من') {
-      page = const MyProfilePage();
+    switch (title) {
+      case 'ثبت کسب‌وکار':
+        page = BusinessFormPage();
+        break;
+      case 'جست‌وجوی مشاغل':
+        page = BusinessSearchPage();
+        break;
+      case 'مدیریت اطلاعات من':
+        page = MyProfilePage();
+        break;
     }
 
     if (page != null) {
@@ -51,230 +55,195 @@ class HomePage extends StatelessWidget {
       );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('بخش «$title» در حال آماده‌سازی است.')),
+        SnackBar(
+          content: Text('$title؛ این بخش در حال آماده‌سازی است.'),
+          behavior: SnackBarBehavior.floating,
+        ),
       );
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    const green = Color(0xFF087F5B);
-    const dark = Color(0xFF173B32);
-    const background = Color(0xFFF5F8F7);
+    const navy = Color(0xFF17324D);
+    const green = Color(0xFF246B50);
+    const gold = Color(0xFFC69A42);
 
-    final items = [
-      ('بانک افراد و مشاغل', Icons.people_alt_rounded),
-      ('جست‌وجوی مشاغل', Icons.search_rounded),
-      ('جویای کار هستم', Icons.person_search_rounded),
-      ('نیروی کار می‌خواهم', Icons.groups_rounded),
-      ('ثبت کسب‌وکار', Icons.storefront_rounded),
-      ('بازار محلی', Icons.shopping_bag_rounded),
-      ('خدمات و امکانات روستا', Icons.home_repair_service_rounded),
-      ('مشارکت و پیشنهادهای مردمی', Icons.lightbulb_rounded),
+    final items = <Map<String, dynamic>>[
+      {'title': 'ثبت کسب‌وکار', 'icon': Icons.add_business, 'color': Color(0xFFEAF3EC)},
+      {'title': 'جست‌وجوی مشاغل', 'icon': Icons.search, 'color': Color(0xFFEAF0F8)},
+      {'title': 'جویای کار هستم', 'icon': Icons.person_search, 'color': Color(0xFFFFF3E2)},
+      {'title': 'نیروی کار می‌خواهم', 'icon': Icons.groups, 'color': Color(0xFFF2ECF8)},
+      {'title': 'بانک اطلاعات افراد و مشاغل', 'icon': Icons.people_alt, 'color': Color(0xFFE8F4F4)},
+      {'title': 'بازار محلی', 'icon': Icons.storefront, 'color': Color(0xFFFFF0EC)},
+      {'title': 'خدمات و امکانات روستا', 'icon': Icons.home_work, 'color': Color(0xFFF1F1E7)},
+      {'title': 'مشارکت و پیشنهادهای مردمی', 'icon': Icons.volunteer_activism, 'color': Color(0xFFF8EDF1)},
     ];
 
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: background,
+        backgroundColor: const Color(0xFFF7F7F3),
         appBar: AppBar(
-          backgroundColor: background,
+          backgroundColor: navy,
+          foregroundColor: Colors.white,
           elevation: 0,
-          titleSpacing: 20,
-          title: const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'اطلس مشاغل',
-                style: TextStyle(
-                  color: dark,
-                  fontSize: 19,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-              Text(
-                'مالای‌شیخ',
-                style: TextStyle(
-                  color: green,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
+          title: const Text(
+            'اطلس روستا',
+            style: TextStyle(fontWeight: FontWeight.bold),
           ),
+          centerTitle: true,
           actions: [
             IconButton(
               tooltip: 'پنل مدیریت',
-              icon: const Icon(Icons.admin_panel_settings_rounded, color: dark),
+              icon: const Icon(Icons.admin_panel_settings_outlined),
               onPressed: () {
                 Navigator.push(
                   context,
-                  MaterialPageRoute(
-                    builder: (_) => const AdminLoginPage(),
-                  ),
+                  MaterialPageRoute(builder: (_) => AdminLoginPage()),
                 );
               },
             ),
-            const SizedBox(width: 8),
           ],
         ),
         body: ListView(
-          padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
           children: [
             Container(
-              padding: const EdgeInsets.all(22),
+              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF087F5B), Color(0xFF145A45)],
-                  begin: Alignment.topRight,
-                  end: Alignment.bottomLeft,
-                ),
-                borderRadius: BorderRadius.circular(26),
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: const Color(0xFFE8E5DC)),
                 boxShadow: [
                   BoxShadow(
-                    color: green.withOpacity(0.18),
-                    blurRadius: 18,
-                    offset: const Offset(0, 8),
+                    color: Colors.black.withOpacity(0.045),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
                   ),
                 ],
               ),
-              child: const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: Column(
                 children: [
-                  Row(
-                    children: [
-                      Icon(Icons.explore_rounded,
-                          color: Colors.white, size: 34),
-                      SizedBox(width: 10),
-                      Text(
-                        'نقشه توانمندی‌های روستا',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 17,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
+                  Image.asset(
+                    'assets/images/atlas_roosta_logo.png',
+                    height: 145,
+                    fit: BoxFit.contain,
                   ),
-                  SizedBox(height: 18),
-                  Text(
-                    'ظرفیت‌ها را بشناسیم، فرصت‌ها را پیدا کنیم',
+                  const SizedBox(height: 8),
+                  const Text(
+                    'اطلس مشاغل مالای‌شیخ',
+                    textAlign: TextAlign.center,
                     style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 20,
-                      height: 1.5,
+                      fontSize: 23,
                       fontWeight: FontWeight.w900,
+                      color: navy,
                     ),
                   ),
-                  SizedBox(height: 8),
-                  Text(
-                    'افراد، تخصص‌ها، مشاغل و فرصت‌های اقتصادی مالای‌شیخ',
+                  const SizedBox(height: 8),
+                  const Text(
+                    'شناخت ظرفیت‌ها، شکوفایی توانمندی‌ها، گسترش فرصت‌ها.',
+                    textAlign: TextAlign.center,
                     style: TextStyle(
-                      color: Colors.white70,
-                      fontSize: 13,
-                      height: 1.7,
+                      fontSize: 12,
+                      height: 1.8,
+                      color: green,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 22),
-            InkWell(
-              borderRadius: BorderRadius.circular(17),
+
+            const SizedBox(height: 16),
+
+            TextField(
+              readOnly: true,
               onTap: () => openPage(context, 'جست‌وجوی مشاغل'),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 16, vertical: 17),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(17),
-                  border: Border.all(color: const Color(0xFFE5ECE8)),
+              decoration: InputDecoration(
+                hintText: 'جست‌وجوی شغل، تخصص یا خدمات...',
+                prefixIcon: const Icon(Icons.search, color: green),
+                filled: true,
+                fillColor: Colors.white,
+                contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(15),
+                  borderSide: const BorderSide(color: Color(0xFFE5E5DF)),
                 ),
-                child: const Row(
-                  children: [
-                    Icon(Icons.search_rounded, color: green, size: 25),
-                    SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        'جست‌وجوی افراد، مشاغل و تخصص‌ها',
-                        style: TextStyle(
-                          color: Color(0xFF718078),
-                          fontSize: 13,
-                        ),
-                      ),
-                    ),
-                    Icon(Icons.arrow_back_ios_new_rounded,
-                        size: 15, color: Color(0xFF9AA9A1)),
-                  ],
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(15),
+                  borderSide: const BorderSide(color: Color(0xFFE5E5DF)),
                 ),
               ),
             ),
-            const SizedBox(height: 25),
+
+            const SizedBox(height: 18),
+
             const Text(
-              'خدمات و امکانات اطلس',
+              'بخش‌های اطلس',
               style: TextStyle(
-                color: dark,
-                fontSize: 18,
-                fontWeight: FontWeight.w900,
+                fontSize: 17,
+                fontWeight: FontWeight.bold,
+                color: navy,
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 10),
+
             GridView.builder(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: items.length,
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 2,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-                childAspectRatio: 1.22,
+                crossAxisSpacing: 10,
+                mainAxisSpacing: 10,
+                childAspectRatio: 1.55,
               ),
               itemBuilder: (context, index) {
                 final item = items[index];
                 return Material(
                   color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(16),
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(20),
-                    onTap: () => openPage(context, item.$1),
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: () => openPage(context, item['title'] as String),
                     child: Container(
-                      padding: const EdgeInsets.all(15),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 9,
+                      ),
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: const Color(0xFFE8EFEB)),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: const Color(0xFFEAE9E2)),
                       ),
                       child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Container(
                             width: 43,
                             height: 43,
                             decoration: BoxDecoration(
-                              color: const Color(0xFFE8F5EF),
-                              borderRadius: BorderRadius.circular(14),
+                              color: item['color'] as Color,
+                              borderRadius: BorderRadius.circular(13),
                             ),
-                            child: Icon(item.$2, color: green, size: 24),
+                            child: Icon(
+                              item['icon'] as IconData,
+                              size: 27,
+                              color: navy,
+                            ),
                           ),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  item.$1,
-                                  style: const TextStyle(
-                                    color: dark,
-                                    fontSize: 13,
-                                    height: 1.5,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                              const Icon(
-                                Icons.arrow_back_ios_new_rounded,
-                                size: 13,
-                                color: Color(0xFF9AA9A1),
-                              ),
-                            ],
+                          const SizedBox(height: 7),
+                          Text(
+                            item['title'] as String,
+                            textAlign: TextAlign.center,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              height: 1.4,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF263746),
+                            ),
                           ),
                         ],
                       ),
@@ -283,62 +252,104 @@ class HomePage extends StatelessWidget {
                 );
               },
             ),
-            const SizedBox(height: 22),
-            InkWell(
-              borderRadius: BorderRadius.circular(18),
-              onTap: () => openPage(context, 'جست‌وجو در اطلس‌های دیگر'),
-              child: Container(
-                padding: const EdgeInsets.all(17),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFEAF4EF),
-                  borderRadius: BorderRadius.circular(18),
+
+            const SizedBox(height: 18),
+
+            Container(
+              padding: const EdgeInsets.all(15),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF17324D), Color(0xFF285B50)],
+                  begin: Alignment.topRight,
+                  end: Alignment.bottomLeft,
                 ),
-                child: const Row(
-                  children: [
-                    Icon(Icons.public_rounded, color: green, size: 29),
-                    SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'جست‌وجو در اطلس‌های دیگر',
-                            style: TextStyle(
-                              color: dark,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 14,
-                            ),
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.campaign_outlined, color: Color(0xFFFFD780), size: 34),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'ویترین کسب‌وکارهای روستا',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
                           ),
-                          SizedBox(height: 4),
-                          Text(
-                            'یافتن تخصص‌ها و خدمات در روستاهای دیگر',
-                            style: TextStyle(
-                              color: Color(0xFF667C71),
-                              fontSize: 11,
-                            ),
+                        ),
+                        SizedBox(height: 5),
+                        Text(
+                          'فضای معرفی کسب‌وکارها و تولیدات محلی',
+                          style: TextStyle(
+                            color: Colors.white70,
+                            fontSize: 11,
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                    Icon(Icons.arrow_back_ios_new_rounded,
-                        color: green, size: 16),
-                  ],
+                  ),
+                  const Icon(Icons.arrow_back_ios_new, color: Color(0xFFFFD780), size: 17),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 12),
+
+            OutlinedButton.icon(
+              onPressed: () {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('جست‌وجو در اطلس‌های دیگر در حال آماده‌سازی است.')),
+                );
+              },
+              icon: const Icon(Icons.public),
+              label: const Text('جست‌وجو در اطلس‌های دیگر'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: navy,
+                side: const BorderSide(color: gold),
+                padding: const EdgeInsets.symmetric(vertical: 13),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(13),
                 ),
               ),
             ),
-            const SizedBox(height: 14),
-            OutlinedButton.icon(
-              onPressed: () => openPage(context, 'مدیریت اطلاعات من'),
-              icon: const Icon(Icons.person_outline_rounded),
-              label: const Text('مدیریت اطلاعات من'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: green,
-                side: const BorderSide(color: Color(0xFFB8D7C8)),
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(15),
+
+            const SizedBox(height: 8),
+
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => openPage(context, 'مدیریت اطلاعات من'),
+                    icon: const Icon(Icons.account_circle_outlined),
+                    label: const Text('مدیریت اطلاعات من'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: green,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                  ),
                 ),
-              ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => AdminLoginPage()),
+                      );
+                    },
+                    icon: const Icon(Icons.admin_panel_settings_outlined),
+                    label: const Text('پنل مدیریت'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: navy,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -346,6 +357,7 @@ class HomePage extends StatelessWidget {
     );
   }
 }
+
 
 class BusinessFormPage extends StatefulWidget {
   const BusinessFormPage({super.key});
