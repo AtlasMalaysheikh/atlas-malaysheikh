@@ -138,12 +138,13 @@ class HomePage extends StatelessWidget {
                         const SizedBox(width: 10),
                         const Expanded(
                           child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                            crossAxisAlignment: CrossAxisAlignment.center,
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Text(
-                                'اطلس مشاغل مالای‌شیخ',
+                                'اطلس مشاغل روستای مالای شیخ (گینگ‌لیک)',
                                 maxLines: 2,
+                                textAlign: TextAlign.center,
                                 style: TextStyle(
                                   fontSize: 17,
                                   fontWeight: FontWeight.w900,
@@ -154,6 +155,7 @@ class HomePage extends StatelessWidget {
                               Text(
                                 'شناخت ظرفیت‌ها، شکوفایی توانمندی‌ها و گسترش فرصت‌ها',
                                 maxLines: 2,
+                                textAlign: TextAlign.center,
                                 style: TextStyle(
                                   fontSize: 11,
                                   height: 1.4,
@@ -168,7 +170,7 @@ class HomePage extends StatelessWidget {
                     ),
                   ),
 
-                  const SizedBox(height: 7),
+                  const SizedBox(height: 21),
 
                   GridView.builder(
                     shrinkWrap: true,
@@ -234,7 +236,7 @@ class HomePage extends StatelessWidget {
                     },
                   ),
 
-                  const SizedBox(height: 7),
+                  const SizedBox(height: 21),
 
                   Container(
                     padding: const EdgeInsets.symmetric(
