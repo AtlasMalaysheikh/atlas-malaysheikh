@@ -28,42 +28,84 @@ class AtlasApp extends StatelessWidget {
   }
 }
 
+
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
 
-  final List<String> menuItems = const [
-    'ثبت کسب‌وکار',
-    'جست‌وجوی مشاغل',
-    'دسته‌بندی مشاغل',
-    'جویای کار هستم',
-    'نیروی کار می‌خواهم',
-    'بازار محلی',
-    'خدمات و امکانات روستا',
-    'مشارکت و پیشنهادهای مردمی',
-    'مدیریت اطلاعات من',
-    'درباره اطلس',
-  ];
+  void openPage(BuildContext context, String title) {
+    Widget? page;
+
+    if (title == 'ثبت کسب‌وکار') {
+      page = const BusinessFormPage();
+    } else if (title == 'جست‌وجوی مشاغل' ||
+        title == 'بانک افراد و مشاغل') {
+      page = const BusinessSearchPage();
+    } else if (title == 'مدیریت اطلاعات من') {
+      page = const MyProfilePage();
+    }
+
+    if (page != null) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => page!),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('بخش «$title» در حال آماده‌سازی است.')),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    const green = Color(0xFF087F5B);
+    const dark = Color(0xFF173B32);
+    const background = Color(0xFFF5F8F7);
+
+    final items = [
+      ('بانک افراد و مشاغل', Icons.people_alt_rounded),
+      ('جست‌وجوی مشاغل', Icons.search_rounded),
+      ('جویای کار هستم', Icons.person_search_rounded),
+      ('نیروی کار می‌خواهم', Icons.groups_rounded),
+      ('ثبت کسب‌وکار', Icons.storefront_rounded),
+      ('بازار محلی', Icons.shopping_bag_rounded),
+      ('خدمات و امکانات روستا', Icons.home_repair_service_rounded),
+      ('مشارکت و پیشنهادهای مردمی', Icons.lightbulb_rounded),
+    ];
+
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF4F7F4),
+        backgroundColor: background,
         appBar: AppBar(
-          title: const Text(
-            'اطلس جامع مالای‌شیخ',
-            style: TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
-            ),
+          backgroundColor: background,
+          elevation: 0,
+          titleSpacing: 20,
+          title: const Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'اطلس مشاغل',
+                style: TextStyle(
+                  color: dark,
+                  fontSize: 19,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              Text(
+                'مالای‌شیخ',
+                style: TextStyle(
+                  color: green,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
           ),
-          centerTitle: true,
-          backgroundColor: const Color(0xFF145A32),
           actions: [
             IconButton(
               tooltip: 'پنل مدیریت',
-              icon: const Icon(Icons.admin_panel_settings, color: Colors.white),
+              icon: const Icon(Icons.admin_panel_settings_rounded, color: dark),
               onPressed: () {
                 Navigator.push(
                   context,
@@ -73,91 +115,228 @@ class HomePage extends StatelessWidget {
                 );
               },
             ),
+            const SizedBox(width: 8),
           ],
         ),
         body: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
           children: [
             Container(
               padding: const EdgeInsets.all(22),
               decoration: BoxDecoration(
-                color: const Color(0xFF145A32),
-                borderRadius: BorderRadius.circular(18),
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF087F5B), Color(0xFF145A45)],
+                  begin: Alignment.topRight,
+                  end: Alignment.bottomLeft,
+                ),
+                borderRadius: BorderRadius.circular(26),
+                boxShadow: [
+                  BoxShadow(
+                    color: green.withOpacity(0.18),
+                    blurRadius: 18,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
               ),
               child: const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.map, size: 55, color: Colors.white),
-                  SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Icon(Icons.explore_rounded,
+                          color: Colors.white, size: 34),
+                      SizedBox(width: 10),
+                      Text(
+                        'نقشه توانمندی‌های روستا',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 17,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+                  SizedBox(height: 18),
                   Text(
-                    'به اطلس جامع مالای‌شیخ خوش آمدید',
-                    textAlign: TextAlign.center,
+                    'ظرفیت‌ها را بشناسیم، فرصت‌ها را پیدا کنیم',
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: 20,
-                      fontWeight: FontWeight.bold,
+                      height: 1.5,
+                      fontWeight: FontWeight.w900,
                     ),
                   ),
-                  SizedBox(height: 10),
+                  SizedBox(height: 8),
                   Text(
-                    'اطلس مشاغل؛ نقشه توانمندی‌ها و فرصت‌های اقتصادی روستا',
-                    textAlign: TextAlign.center,
+                    'افراد، تخصص‌ها، مشاغل و فرصت‌های اقتصادی مالای‌شیخ',
                     style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 14,
+                      color: Colors.white70,
+                      fontSize: 13,
+                      height: 1.7,
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 20),
-            ...menuItems.map(
-              (item) => Card(
-                elevation: 1,
-                margin: const EdgeInsets.only(bottom: 10),
-                child: ListTile(
-                  leading: const Icon(
-                    Icons.arrow_back_ios,
-                    color: Color(0xFF145A32),
-                  ),
-                  title: Text(
-                    item,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 15,
+            const SizedBox(height: 22),
+            InkWell(
+              borderRadius: BorderRadius.circular(17),
+              onTap: () => openPage(context, 'جست‌وجوی مشاغل'),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: 16, vertical: 17),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(17),
+                  border: Border.all(color: const Color(0xFFE5ECE8)),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(Icons.search_rounded, color: green, size: 25),
+                    SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'جست‌وجوی افراد، مشاغل و تخصص‌ها',
+                        style: TextStyle(
+                          color: Color(0xFF718078),
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
+                    Icon(Icons.arrow_back_ios_new_rounded,
+                        size: 15, color: Color(0xFF9AA9A1)),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 25),
+            const Text(
+              'خدمات و امکانات اطلس',
+              style: TextStyle(
+                color: dark,
+                fontSize: 18,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            const SizedBox(height: 14),
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: items.length,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+                childAspectRatio: 1.22,
+              ),
+              itemBuilder: (context, index) {
+                final item = items[index];
+                return Material(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(20),
+                    onTap: () => openPage(context, item.$1),
+                    child: Container(
+                      padding: const EdgeInsets.all(15),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: const Color(0xFFE8EFEB)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Container(
+                            width: 43,
+                            height: 43,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFE8F5EF),
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Icon(item.$2, color: green, size: 24),
+                          ),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  item.$1,
+                                  style: const TextStyle(
+                                    color: dark,
+                                    fontSize: 13,
+                                    height: 1.5,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                              const Icon(
+                                Icons.arrow_back_ios_new_rounded,
+                                size: 13,
+                                color: Color(0xFF9AA9A1),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                  onTap: () {
-                    if (item == 'ثبت کسب‌وکار') {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const BusinessFormPage(),
-                        ),
-                      );
-                    } else if (item == 'جست‌وجوی مشاغل') {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const BusinessSearchPage(),
-                        ),
-                      );
-                    } else if (item == 'مدیریت اطلاعات من') {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const MyProfilePage(),
-                        ),
-                      );
-                    } else {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            'این بخش در حال آماده‌سازی است.',
+                );
+              },
+            ),
+            const SizedBox(height: 22),
+            InkWell(
+              borderRadius: BorderRadius.circular(18),
+              onTap: () => openPage(context, 'جست‌وجو در اطلس‌های دیگر'),
+              child: Container(
+                padding: const EdgeInsets.all(17),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEAF4EF),
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(Icons.public_rounded, color: green, size: 29),
+                    SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'جست‌وجو در اطلس‌های دیگر',
+                            style: TextStyle(
+                              color: dark,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                            ),
                           ),
-                        ),
-                      );
-                    }
-                  },
+                          SizedBox(height: 4),
+                          Text(
+                            'یافتن تخصص‌ها و خدمات در روستاهای دیگر',
+                            style: TextStyle(
+                              color: Color(0xFF667C71),
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(Icons.arrow_back_ios_new_rounded,
+                        color: green, size: 16),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            OutlinedButton.icon(
+              onPressed: () => openPage(context, 'مدیریت اطلاعات من'),
+              icon: const Icon(Icons.person_outline_rounded),
+              label: const Text('مدیریت اطلاعات من'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: green,
+                side: const BorderSide(color: Color(0xFFB8D7C8)),
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(15),
                 ),
               ),
             ),
