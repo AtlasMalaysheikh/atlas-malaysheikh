@@ -30,6 +30,7 @@ class AtlasApp extends StatelessWidget {
 
 
 
+
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
 
@@ -85,12 +86,13 @@ class HomePage extends StatelessWidget {
       child: Scaffold(
         backgroundColor: const Color(0xFFF7F7F3),
         appBar: AppBar(
+          toolbarHeight: 44,
           backgroundColor: navy,
           foregroundColor: Colors.white,
           elevation: 0,
           title: const Text(
             'اطلس روستا',
-            style: TextStyle(fontWeight: FontWeight.bold),
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
           ),
           centerTitle: true,
           actions: [
@@ -106,258 +108,274 @@ class HomePage extends StatelessWidget {
             ),
           ],
         ),
-        body: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: const Color(0xFFE8E5DC)),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.045),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Column(
+        body: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final cardHeight =
+                  ((constraints.maxHeight - 235) / 4).clamp(58.0, 76.0);
+
+              return ListView(
+                padding: const EdgeInsets.fromLTRB(10, 7, 10, 8),
                 children: [
-                  Image.asset(
-                    'assets/images/atlas_roosta_logo.png',
-                    height: 95,
-                    fit: BoxFit.contain,
-                  ),
-                  const SizedBox(height: 5),
-                  const Text(
-                    'اطلس مشاغل مالای‌شیخ',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w900,
-                      color: navy,
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
                     ),
-                  ),
-                  const SizedBox(height: 5),
-                  const Text(
-                    'شناخت ظرفیت‌ها، شکوفایی توانمندی‌ها، گسترش فرصت‌ها.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 12,
-                      height: 1.8,
-                      color: green,
-                      fontWeight: FontWeight.w600,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: const Color(0xFFE8E5DC)),
                     ),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 9),
-
-            TextField(
-              readOnly: true,
-              onTap: () => openPage(context, 'جست‌وجوی مشاغل'),
-              decoration: InputDecoration(
-                hintText: 'جست‌وجوی شغل، تخصص یا خدمات...',
-                prefixIcon: const Icon(Icons.search, color: green),
-                filled: true,
-                fillColor: Colors.white,
-                contentPadding: const EdgeInsets.symmetric(vertical: 14),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(15),
-                  borderSide: const BorderSide(color: Color(0xFFE5E5DF)),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(15),
-                  borderSide: const BorderSide(color: Color(0xFFE5E5DF)),
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 9),
-
-            const Text(
-              'بخش‌های اطلس',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: navy,
-              ),
-            ),
-            const SizedBox(height: 10),
-
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: items.length,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                crossAxisSpacing: 10,
-                mainAxisSpacing: 10,
-                childAspectRatio: 1.72,
-              ),
-              itemBuilder: (context, index) {
-                final item = items[index];
-                return Material(
-                  color: item['color'] as Color,
-                  borderRadius: BorderRadius.circular(16),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(16),
-                    onTap: () => openPage(context, item['title'] as String),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: const Color(0xFFD9DED8)),
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Container(
-                            width: 39,
-                            height: 39,
-                            decoration: BoxDecoration(
-                              color: item['color'] as Color,
-                              borderRadius: BorderRadius.circular(13),
-                            ),
-                            child: Icon(
-                              item['icon'] as IconData,
-                              size: 25,
-                              color: navy,
-                            ),
-                          ),
-                          const SizedBox(height: 7),
-                          Text(
-                            item['title'] as String,
-                            textAlign: TextAlign.center,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 14,
-                              height: 1.4,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF263746),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-
-            const SizedBox(height: 9),
-
-            Container(
-              padding: const EdgeInsets.all(15),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF17324D), Color(0xFF285B50)],
-                  begin: Alignment.topRight,
-                  end: Alignment.bottomLeft,
-                ),
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.campaign_outlined, color: Color(0xFFFFD780), size: 34),
-                  const SizedBox(width: 12),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    child: Row(
                       children: [
-                        Text(
-                          'ویترین کسب‌وکارهای روستا',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
-                          ),
+                        Image.asset(
+                          'assets/images/atlas_roosta_logo.png',
+                          width: 76,
+                          height: 76,
+                          fit: BoxFit.contain,
                         ),
-                        SizedBox(height: 5),
-                        Text(
-                          'فضای معرفی کسب‌وکارها و تولیدات محلی',
-                          style: TextStyle(
-                            color: Colors.white70,
-                            fontSize: 11,
+                        const SizedBox(width: 10),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                'اطلس مشاغل مالای‌شیخ',
+                                maxLines: 2,
+                                style: TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w900,
+                                  color: navy,
+                                ),
+                              ),
+                              SizedBox(height: 4),
+                              Text(
+                                'شناخت ظرفیت‌ها، شکوفایی توانمندی‌ها و گسترش فرصت‌ها',
+                                maxLines: 2,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  height: 1.4,
+                                  color: green,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const Icon(Icons.arrow_back_ios_new, color: Color(0xFFFFD780), size: 17),
-                ],
-              ),
-            ),
 
-            const SizedBox(height: 6),
+                  const SizedBox(height: 7),
 
-            OutlinedButton.icon(
-              onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('جست‌وجو در اطلس‌های دیگر در حال آماده‌سازی است.')),
-                );
-              },
-              icon: const Icon(Icons.public),
-              label: const Text('جست‌وجو در اطلس‌های دیگر'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: navy,
-                side: const BorderSide(color: gold),
-                padding: const EdgeInsets.symmetric(vertical: 13),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(13),
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 5),
-
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => openPage(context, 'مدیریت اطلاعات من'),
-                    icon: const Icon(Icons.account_circle_outlined),
-                    label: const Text('مدیریت اطلاعات من'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: green,
-                      padding: const EdgeInsets.symmetric(vertical: 12),
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: items.length,
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      crossAxisSpacing: 7,
+                      mainAxisSpacing: 7,
+                      mainAxisExtent: cardHeight,
                     ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => AdminLoginPage()),
+                    itemBuilder: (context, index) {
+                      final item = items[index];
+                      final color = item['color'] as Color;
+
+                      return Material(
+                        color: color,
+                        borderRadius: BorderRadius.circular(13),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(13),
+                          onTap: () => openPage(
+                            context,
+                            item['title'] as String,
+                          ),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 5,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(13),
+                              border: Border.all(
+                                color: const Color(0xFFD9DED8),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  item['icon'] as IconData,
+                                  size: 25,
+                                  color: navy,
+                                ),
+                                const SizedBox(width: 5),
+                                Expanded(
+                                  child: Text(
+                                    item['title'] as String,
+                                    textAlign: TextAlign.center,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      height: 1.2,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFF263746),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
                       );
                     },
-                    icon: const Icon(Icons.admin_panel_settings_outlined),
-                    label: const Text('پنل مدیریت'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: navy,
-                      padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+
+                  const SizedBox(height: 7),
+
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 11,
+                      vertical: 9,
+                    ),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [navy, Color(0xFF285B50)],
+                        begin: Alignment.topRight,
+                        end: Alignment.bottomLeft,
+                      ),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: const Row(
+                      children: [
+                        Icon(
+                          Icons.campaign_outlined,
+                          color: Color(0xFFFFD780),
+                          size: 27,
+                        ),
+                        SizedBox(width: 9),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'ویترین کسب‌وکارهای روستا',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              SizedBox(height: 2),
+                              Text(
+                                'معرفی کسب‌وکارها و تولیدات محلی',
+                                style: TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 10,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(
+                          Icons.arrow_back_ios_new,
+                          color: Color(0xFFFFD780),
+                          size: 15,
+                        ),
+                      ],
                     ),
                   ),
-                ),
-              ],
-            ),
-          ],
+
+                  const SizedBox(height: 5),
+
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'جست‌وجو در اطلس‌های دیگر در حال آماده‌سازی است.',
+                          ),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.public, size: 19),
+                    label: const Text('جست‌وجو در اطلس‌های دیگر'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: navy,
+                      side: const BorderSide(color: gold),
+                      padding: const EdgeInsets.symmetric(vertical: 7),
+                      minimumSize: const Size.fromHeight(34),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 3),
+
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => openPage(
+                            context,
+                            'مدیریت اطلاعات من',
+                          ),
+                          icon: const Icon(
+                            Icons.account_circle_outlined,
+                            size: 18,
+                          ),
+                          label: const Text(
+                            'مدیریت اطلاعات من',
+                            style: TextStyle(fontSize: 11),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: green,
+                            padding: const EdgeInsets.symmetric(vertical: 7),
+                            minimumSize: const Size.fromHeight(34),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 7),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => AdminLoginPage(),
+                              ),
+                            );
+                          },
+                          icon: const Icon(
+                            Icons.admin_panel_settings_outlined,
+                            size: 18,
+                          ),
+                          label: const Text(
+                            'پنل مدیریت',
+                            style: TextStyle(fontSize: 11),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: navy,
+                            padding: const EdgeInsets.symmetric(vertical: 7),
+                            minimumSize: const Size.fromHeight(34),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              );
+            },
+          ),
         ),
       ),
     );
   }
 }
-
 
 class BusinessFormPage extends StatefulWidget {
   const BusinessFormPage({super.key});
