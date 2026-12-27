@@ -47,6 +47,12 @@ class HomePage extends StatelessWidget {
       case 'مدیریت اطلاعات من':
         page = MyProfilePage();
         break;
+      case 'جویای کار هستم':
+        page = const JobSeekerMenuPage();
+        break;
+      case 'نیروی کار می‌خواهم':
+        page = const JobRequestPage();
+        break;
     }
 
     if (page != null) {
@@ -3064,3 +3070,126 @@ class _MyProfilePageState extends State<MyProfilePage> {
   }
 }
 
+
+// ================= JOB SEEKER MENU =================
+
+class JobSeekerMenuPage extends StatelessWidget {
+  const JobSeekerMenuPage({super.key});
+
+  static const List<Map<String, dynamic>> options = [
+    {
+      'title': 'ثبت‌نام نیروی کار انفرادی',
+      'subtitle': 'معرفی مهارت و آمادگی برای کار',
+      'icon': Icons.person_search,
+    },
+    {
+      'title': 'ثبت گروه کارگری (سرگروه)',
+      'subtitle': 'معرفی گروه و تعداد نیروهای آماده‌به‌کار',
+      'icon': Icons.groups,
+    },
+    {
+      'title': 'رانندگان دارای وسیله نقلیه',
+      'subtitle': 'معرفی وسیله نقلیه و محدوده فعالیت',
+      'icon': Icons.local_shipping,
+    },
+    {
+      'title': 'مشاهده و جست‌وجوی نیروی کار',
+      'subtitle': 'مشاهده افراد و گروه‌های آماده‌به‌کار',
+      'icon': Icons.search,
+    },
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('جویای کار هستم'),
+        backgroundColor: const Color(0xFF145A32),
+        foregroundColor: Colors.white,
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          const Card(
+            child: Padding(
+              padding: EdgeInsets.all(16),
+              child: Text(
+                'در این بخش می‌توانید به‌عنوان نیروی کار انفرادی، '
+                'سرگروه کارگری یا راننده دارای وسیله نقلیه فعالیت خود '
+                'را معرفی کنید.',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          ...options.map(
+            (option) => Card(
+              margin: const EdgeInsets.only(bottom: 10),
+              child: ListTile(
+                leading: Icon(
+                  option['icon'] as IconData,
+                  color: const Color(0xFF145A32),
+                  size: 30,
+                ),
+                title: Text(
+                  option['title'] as String,
+                  textDirection: TextDirection.rtl,
+                ),
+                subtitle: Text(
+                  option['subtitle'] as String,
+                  textDirection: TextDirection.rtl,
+                ),
+                trailing: const Icon(Icons.arrow_forward_ios, size: 17),
+                onTap: () {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('این بخش در مرحله بعد فعال می‌شود.'),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.arrow_back, color: Colors.grey),
+              title: const Text('بازگشت به صفحه اصلی'),
+              onTap: () => Navigator.pop(context),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ================= EMPLOYER PAGE =================
+
+class JobRequestPage extends StatelessWidget {
+  const JobRequestPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('نیروی کار می‌خواهم'),
+        backgroundColor: const Color(0xFF145A32),
+        foregroundColor: Colors.white,
+      ),
+      body: const Center(
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: Text(
+            'ثبت درخواست نیروی کار\n\n'
+            'در این بخش کارفرما می‌تواند نوع کار، تعداد نیرو، '
+            'مهارت موردنیاز، محل انجام کار، مدت و زمان شروع را ثبت کند.\n\n'
+            'اطلاعات تماس از پروفایل اصلی دریافت خواهد شد. '
+            'در این سامانه فیلد دستمزد وجود ندارد.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 16, height: 1.8),
+          ),
+        ),
+      ),
+    );
+  }
+}
