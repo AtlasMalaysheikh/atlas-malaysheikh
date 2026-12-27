@@ -220,6 +220,121 @@ def admin_required(func):
     return wrapper
 
 
+
+
+# مدیریت درخواست‌های کاریابی
+ADMIN_JOB_TABLES = {
+    "seekers": (
+        "job_seekers",
+        """j.id, j.profile_id, j.skills, j.experience, j.job_type,
+           j.description, j.activity_area, j.availability_status,
+           j.status, j.created_at, j.expires_at"""
+    ),
+    "groups": (
+        "worker_groups",
+        """j.id, j.profile_id, j.specialty, j.worker_count,
+           j.activity_area, j.status, j.created_at, j.expires_at"""
+    ),
+    "drivers": (
+        "driver_profiles",
+        """j.id, j.profile_id, j.vehicle_type, j.activity_area,
+           j.status, j.created_at, j.expires_at"""
+    ),
+    "postings": (
+        "job_postings",
+        """j.id, j.profile_id, j.title, j.workplace, j.description,
+           j.required_skills, j.worker_count, j.job_type, j.address,
+           j.duration, j.start_time, j.status, j.created_at, j.expires_at"""
+    ),
+}
+
+
+@app.route("/admin/jobs/<kind>", methods=["GET"])
+@admin_required
+def admin_list_jobs(kind):
+    if kind not in ADMIN_JOB_TABLES:
+        return jsonify({"error": "نوع درخواست نامعتبر است"}), 404
+
+    status = request.args.get("status", "pending")
+    allowed_statuses = ("pending", "approved", "rejected", "all")
+    if status not in allowed_statuses:
+        return jsonify({"error": "وضعیت نامعتبر است"}), 400
+
+    table, fields = ADMIN_JOB_TABLES[kind]
+    village_id = request.args.get("village_id", 1, type=int)
+
+    conn = connect_db()
+    try:
+        sql = f"""
+            SELECT {fields},
+                   p.full_name,
+                   CASE
+                     WHEN p.allow_phone = 1 AND p.phone_verified = 1
+                     THEN p.phone ELSE ''
+                   END AS contact_phone
+            FROM {table} j
+            JOIN profiles p ON p.id = j.profile_id
+            WHERE j.village_id = ?
+        """
+        params = [village_id]
+
+        if status != "all":
+            sql += " AND j.status = ?"
+            params.append(status)
+
+        sql += " ORDER BY j.created_at DESC"
+        rows = conn.execute(sql, params).fetchall()
+        return jsonify([dict(row) for row in rows])
+    finally:
+        conn.close()
+
+
+@app.route(
+    "/admin/jobs/<kind>/<int:record_id>/<action>",
+    methods=["POST"]
+)
+@admin_required
+def admin_review_job(kind, record_id, action):
+    if kind not in ADMIN_JOB_TABLES:
+        return jsonify({"error": "نوع درخواست نامعتبر است"}), 404
+
+    if action not in ("approve", "reject"):
+        return jsonify({"error": "عملیات نامعتبر است"}), 400
+
+    table, _ = ADMIN_JOB_TABLES[kind]
+    new_status = "approved" if action == "approve" else "rejected"
+
+    conn = connect_db()
+    try:
+        cursor = conn.execute(
+            f"""
+            UPDATE {table}
+            SET status = ?
+            WHERE id = ? AND village_id = ? AND status = 'pending'
+            """,
+            (new_status, record_id, 1)
+        )
+
+        if cursor.rowcount == 0:
+            conn.rollback()
+            return jsonify({
+                "error": "درخواست پیدا نشد یا قبلاً بررسی شده است"
+            }), 404
+
+        conn.commit()
+        return jsonify({
+            "message": "وضعیت درخواست تغییر کرد",
+            "id": record_id,
+            "status": new_status
+        })
+    except Exception:
+        conn.rollback()
+        app.logger.exception("Job review failed")
+        return jsonify({"error": "بررسی درخواست انجام نشد"}), 500
+    finally:
+        conn.close()
+
+
 @app.route("/")
 def home():
     return jsonify({

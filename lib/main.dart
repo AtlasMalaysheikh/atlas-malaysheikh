@@ -1325,6 +1325,21 @@ class _AdminPanelPageState extends State<AdminPanelPage> {
                 },
               ),
             ),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                icon: const Icon(Icons.work_history),
+                label: const Text('مدیریت کاریابی و درخواست‌های نیرو'),
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => AdminJobsPage(token: widget.token),
+                    ),
+                  );
+                },
+              ),
+            ),
             const SizedBox(height: 12),
             TextField(
               controller: searchController,
@@ -1679,6 +1694,336 @@ class _AdminSkillsPageState extends State<AdminSkillsPage> {
     );
   }
 }
+
+
+class AdminJobsPage extends StatelessWidget {
+  final String token;
+
+  const AdminJobsPage({super.key, required this.token});
+
+  @override
+  Widget build(BuildContext context) {
+    const tabs = [
+      ('postings', 'درخواست کارفرما', Icons.business_center),
+      ('seekers', 'کارجویان', Icons.person_search),
+      ('groups', 'گروه‌های کارگری', Icons.groups),
+      ('drivers', 'رانندگان', Icons.local_shipping),
+    ];
+
+    return DefaultTabController(
+      length: tabs.length,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('مدیریت کاریابی'),
+          backgroundColor: Colors.green.shade900,
+          foregroundColor: Colors.white,
+          bottom: const TabBar(
+            isScrollable: true,
+            tabs: [
+              Tab(text: 'کارفرما', icon: Icon(Icons.business_center)),
+              Tab(text: 'کارجویان', icon: Icon(Icons.person_search)),
+              Tab(text: 'گروه‌ها', icon: Icon(Icons.groups)),
+              Tab(text: 'رانندگان', icon: Icon(Icons.local_shipping)),
+            ],
+          ),
+        ),
+        body: TabBarView(
+          children: tabs.map((tab) {
+            return _AdminJobList(
+              key: ValueKey(tab.$1),
+              token: token,
+              kind: tab.$1,
+              title: tab.$2,
+            );
+          }).toList(),
+        ),
+      ),
+    );
+  }
+}
+
+class _AdminJobList extends StatefulWidget {
+  final String token;
+  final String kind;
+  final String title;
+
+  const _AdminJobList({
+    super.key,
+    required this.token,
+    required this.kind,
+    required this.title,
+  });
+
+  @override
+  State<_AdminJobList> createState() => _AdminJobListState();
+}
+
+class _AdminJobListState extends State<_AdminJobList> {
+  final String serverUrl = 'http://127.0.0.1:5000';
+
+  List<dynamic> records = [];
+  String status = 'pending';
+  bool loading = false;
+  String error = '';
+
+  Map<String, String> get headers => {
+        'Authorization': 'Bearer ${widget.token}',
+        'Content-Type': 'application/json',
+      };
+
+  @override
+  void initState() {
+    super.initState();
+    loadRecords();
+  }
+
+  Future<void> loadRecords() async {
+    setState(() {
+      loading = true;
+      error = '';
+    });
+
+    try {
+      final uri = Uri.parse(
+        '$serverUrl/admin/jobs/${widget.kind}',
+      ).replace(queryParameters: {'status': status});
+
+      final response = await http.get(uri, headers: headers);
+
+      if (response.statusCode != 200) {
+        throw Exception('خطا در دریافت اطلاعات: ${response.body}');
+      }
+
+      final decoded = jsonDecode(response.body);
+      if (decoded is! List) {
+        throw Exception('پاسخ سرور معتبر نیست');
+      }
+
+      if (!mounted) return;
+      setState(() => records = decoded);
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Future<void> reviewRecord(int id, String action) async {
+    final approve = action == 'approve';
+    final actionTitle = approve ? 'تأیید' : 'رد';
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('$actionTitle درخواست'),
+        content: Text('آیا از $actionTitle این درخواست مطمئن هستید؟'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('انصراف'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(actionTitle),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    try {
+      final response = await http.post(
+        Uri.parse(
+          '$serverUrl/admin/jobs/${widget.kind}/$id/$action',
+        ),
+        headers: headers,
+      );
+
+      if (response.statusCode != 200) {
+        throw Exception(response.body);
+      }
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('درخواست با موفقیت $actionTitle شد')),
+      );
+
+      await loadRecords();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('خطا: $e')),
+      );
+    }
+  }
+
+  String statusLabel(String value) {
+    switch (value) {
+      case 'pending':
+        return 'در انتظار بررسی';
+      case 'approved':
+        return 'تأیید شده';
+      case 'rejected':
+        return 'رد شده';
+      default:
+        return value;
+    }
+  }
+
+  Widget recordCard(Map<String, dynamic> item) {
+    final id = (item['id'] as num).toInt();
+    final currentStatus = '${item['status'] ?? ''}';
+
+    const labels = {
+      'title': 'عنوان کار',
+      'full_name': 'نام شخص',
+      'specialty': 'تخصص گروه',
+      'skills': 'مهارت‌ها',
+      'experience': 'سابقه',
+      'job_type': 'نوع کار',
+      'vehicle_type': 'نوع وسیله نقلیه',
+      'worker_count': 'تعداد نیرو',
+      'activity_area': 'محدوده فعالیت',
+      'availability_status': 'وضعیت آمادگی',
+      'required_skills': 'مهارت موردنیاز',
+      'workplace': 'محل کار',
+      'address': 'نشانی',
+      'duration': 'مدت کار',
+      'start_time': 'زمان شروع',
+      'description': 'توضیحات',
+      'contact_phone': 'شماره تماس',
+      'created_at': 'تاریخ ثبت',
+    };
+
+    final visibleKeys = switch (widget.kind) {
+      'postings' => [
+          'title', 'full_name', 'job_type', 'required_skills',
+          'worker_count', 'workplace', 'address', 'duration',
+          'start_time', 'description', 'contact_phone', 'created_at',
+        ],
+      'seekers' => [
+          'full_name', 'skills', 'experience', 'job_type',
+          'activity_area', 'availability_status', 'description',
+          'contact_phone', 'created_at',
+        ],
+      'groups' => [
+          'full_name', 'specialty', 'worker_count', 'activity_area',
+          'contact_phone', 'created_at',
+        ],
+      _ => [
+          'full_name', 'vehicle_type', 'activity_area',
+          'contact_phone', 'created_at',
+        ],
+    };
+
+    return Card(
+      margin: const EdgeInsets.symmetric(vertical: 6),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              widget.kind == 'postings'
+                  ? '${item['title'] ?? 'درخواست کار'}'
+                  : '${item['full_name'] ?? 'درخواست کاریابی'}',
+              style: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 8),
+            ...visibleKeys.where((key) {
+              final value = item[key];
+              return value != null && value.toString().trim().isNotEmpty;
+            }).map((key) {
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text('${labels[key] ?? key}: ${item[key]}'),
+              );
+            }),
+            Text('وضعیت: ${statusLabel(currentStatus)}'),
+            if (currentStatus == 'pending') ...[
+              const Divider(),
+              Wrap(
+                spacing: 8,
+                children: [
+                  TextButton.icon(
+                    onPressed: () => reviewRecord(id, 'approve'),
+                    icon: const Icon(Icons.check_circle, color: Colors.green),
+                    label: const Text('تأیید'),
+                  ),
+                  TextButton.icon(
+                    onPressed: () => reviewRecord(id, 'reject'),
+                    icon: const Icon(Icons.cancel, color: Colors.red),
+                    label: const Text('رد'),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RefreshIndicator(
+      onRefresh: loadRecords,
+      child: ListView(
+        padding: const EdgeInsets.all(12),
+        children: [
+          DropdownButtonFormField<String>(
+            value: status,
+            decoration: const InputDecoration(
+              labelText: 'وضعیت درخواست‌ها',
+              border: OutlineInputBorder(),
+            ),
+            items: const [
+              DropdownMenuItem(
+                value: 'pending',
+                child: Text('در انتظار بررسی'),
+              ),
+              DropdownMenuItem(
+                value: 'approved',
+                child: Text('تأیید شده'),
+              ),
+              DropdownMenuItem(
+                value: 'rejected',
+                child: Text('رد شده'),
+              ),
+              DropdownMenuItem(
+                value: 'all',
+                child: Text('همه'),
+              ),
+            ],
+            onChanged: (value) {
+              if (value == null) return;
+              setState(() => status = value);
+              loadRecords();
+            },
+          ),
+          const SizedBox(height: 12),
+          if (loading) const Center(child: CircularProgressIndicator()),
+          if (error.isNotEmpty)
+            Text(error, style: const TextStyle(color: Colors.red)),
+          if (!loading && error.isEmpty && records.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(24),
+              child: Center(child: Text('درخواستی پیدا نشد')),
+            ),
+          ...records.map(
+            (item) => recordCard(Map<String, dynamic>.from(item as Map)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 
 class BusinessSearchPage extends StatefulWidget {
   const BusinessSearchPage({super.key});
