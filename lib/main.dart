@@ -3442,6 +3442,11 @@ class JobSeekerMenuPage extends StatelessWidget {
       'subtitle': 'مشاهده افراد و گروه‌های آماده‌به‌کار',
       'icon': Icons.search,
     },
+    {
+      'title': 'مشاهده فرصت‌های کاری',
+      'subtitle': 'مشاهده درخواست‌های تأییدشده کارفرمایان',
+      'icon': Icons.work_outline,
+    },
   ];
 
   @override
@@ -3486,11 +3491,20 @@ class JobSeekerMenuPage extends StatelessWidget {
                 ),
                 trailing: const Icon(Icons.arrow_forward_ios, size: 17),
                 onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('این بخش در مرحله بعد فعال می‌شود.'),
-                    ),
-                  );
+                  if (option['title'] == 'مشاهده فرصت‌های کاری') {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const JobOpportunitiesPage(),
+                      ),
+                    );
+                  } else {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('این بخش در مرحله بعد فعال می‌شود.'),
+                      ),
+                    );
+                  }
                 },
               ),
             ),
@@ -3504,6 +3518,206 @@ class JobSeekerMenuPage extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+
+// ================= JOB OPPORTUNITIES PAGE =================
+
+class JobOpportunitiesPage extends StatefulWidget {
+  const JobOpportunitiesPage({super.key});
+
+  @override
+  State<JobOpportunitiesPage> createState() =>
+      _JobOpportunitiesPageState();
+}
+
+class _JobOpportunitiesPageState extends State<JobOpportunitiesPage> {
+  static const String serverUrl = 'http://127.0.0.1:5000';
+
+  List<Map<String, dynamic>> jobs = [];
+  bool loading = true;
+  String? error;
+
+  @override
+  void initState() {
+    super.initState();
+    loadJobs();
+  }
+
+  Future<void> loadJobs() async {
+    if (mounted) {
+      setState(() {
+        loading = true;
+        error = null;
+      });
+    }
+
+    try {
+      final response = await http
+          .get(Uri.parse('$serverUrl/jobs/postings?village_id=1'))
+          .timeout(const Duration(seconds: 15));
+
+      if (response.statusCode != 200) {
+        throw Exception('دریافت فرصت‌های کاری ناموفق بود '
+            '(کد ${response.statusCode})');
+      }
+
+      final decoded = jsonDecode(response.body);
+      if (decoded is! List) {
+        throw Exception('پاسخ سرور معتبر نیست.');
+      }
+
+      final result = decoded
+          .map((item) => Map<String, dynamic>.from(item as Map))
+          .toList();
+
+      if (!mounted) return;
+      setState(() {
+        jobs = result;
+        loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        error = 'ارتباط با سرور برقرار نشد. '
+            'از روشن بودن سرور اطلس مطمئن شوید.';
+        loading = false;
+      });
+    }
+  }
+
+  Widget detail(String label, dynamic value, IconData icon) {
+    final text = value?.toString().trim() ?? '';
+    if (text.isEmpty || text == 'null') {
+      return const SizedBox.shrink();
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 19, color: const Color(0xFF145A32)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              '$label: $text',
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.right,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget jobCard(Map<String, dynamic> job) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              job['title']?.toString() ?? 'فرصت شغلی',
+              textDirection: TextDirection.rtl,
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF145A32),
+              ),
+            ),
+            detail('نوع کار', job['job_type'], Icons.work_outline),
+            detail('تخصص موردنیاز', job['required_skills'], Icons.build),
+            detail('تعداد نیروی موردنیاز', job['worker_count'], Icons.groups),
+            detail('محل کار', job['workplace'], Icons.location_on_outlined),
+            detail('نشانی', job['address'], Icons.place_outlined),
+            detail('مدت کار', job['duration'], Icons.timelapse),
+            detail('زمان شروع', job['start_time'], Icons.event),
+            detail('توضیحات', job['description'], Icons.description_outlined),
+            detail('کارفرما', job['full_name'], Icons.person_outline),
+            if ((job['phone']?.toString().trim() ?? '').isNotEmpty)
+              detail('شماره تماس', job['phone'], Icons.phone_outlined),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('فرصت‌های کاری'),
+        backgroundColor: const Color(0xFF145A32),
+        foregroundColor: Colors.white,
+        actions: [
+          IconButton(
+            onPressed: loadJobs,
+            icon: const Icon(Icons.refresh),
+            tooltip: 'تازه‌سازی',
+          ),
+        ],
+      ),
+      body: loading
+          ? const Center(child: CircularProgressIndicator())
+          : error != null
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.wifi_off, size: 42),
+                        const SizedBox(height: 12),
+                        Text(error!, textAlign: TextAlign.center),
+                        const SizedBox(height: 12),
+                        ElevatedButton(
+                          onPressed: loadJobs,
+                          child: const Text('تلاش دوباره'),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : jobs.isEmpty
+                  ? RefreshIndicator(
+                      onRefresh: loadJobs,
+                      child: ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        children: const [
+                          SizedBox(height: 150),
+                          Center(
+                            child: Text(
+                              'در حال حاضر فرصت کاری تأییدشده‌ای وجود ندارد.',
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  : RefreshIndicator(
+                      onRefresh: loadJobs,
+                      child: ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.all(16),
+                        children: [
+                          Text(
+                            '${jobs.length} فرصت کاری تأییدشده',
+                            textDirection: TextDirection.rtl,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          ...jobs.map(jobCard),
+                        ],
+                      ),
+                    ),
     );
   }
 }
