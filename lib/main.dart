@@ -3165,8 +3165,200 @@ class JobSeekerMenuPage extends StatelessWidget {
 
 // ================= EMPLOYER PAGE =================
 
-class JobRequestPage extends StatelessWidget {
+class JobRequestPage extends StatefulWidget {
   const JobRequestPage({super.key});
+
+  @override
+  State<JobRequestPage> createState() => _JobRequestPageState();
+}
+
+class _JobRequestPageState extends State<JobRequestPage> {
+  static const String serverUrl = 'http://127.0.0.1:5000';
+
+  final _formKey = GlobalKey<FormState>();
+  final _phoneController = TextEditingController();
+  final _titleController = TextEditingController();
+  final _countController = TextEditingController();
+  final _skillsController = TextEditingController();
+  final _workplaceController = TextEditingController();
+  final _addressController = TextEditingController();
+  final _durationController = TextEditingController();
+  final _startTimeController = TextEditingController();
+
+  int? _profileId;
+  String? _profileName;
+  String _jobType = 'کارگری ساده';
+  bool _checkingPhone = false;
+  bool _submitting = false;
+
+  final List<String> _jobTypes = [
+    'کارگری ساده',
+    'ساختمانی',
+    'کشاورزی',
+    'دامداری',
+    'فنی و تخصصی',
+    'حمل‌ونقل',
+    'سایر',
+  ];
+
+  @override
+  void dispose() {
+    _phoneController.dispose();
+    _titleController.dispose();
+    _countController.dispose();
+    _skillsController.dispose();
+    _workplaceController.dispose();
+    _addressController.dispose();
+    _durationController.dispose();
+    _startTimeController.dispose();
+    super.dispose();
+  }
+
+  void _message(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
+  Future<void> _checkPhone() async {
+    final phone = _phoneController.text.trim();
+
+    if (phone.isEmpty) {
+      _message('شماره موبایل را وارد کنید.');
+      return;
+    }
+
+    setState(() {
+      _checkingPhone = true;
+      _profileId = null;
+      _profileName = null;
+    });
+
+    try {
+      final uri = Uri.parse('$serverUrl/profiles/lookup').replace(
+        queryParameters: {'phone': phone},
+      );
+
+      final response = await http.get(uri).timeout(
+        const Duration(seconds: 15),
+      );
+
+      final data = jsonDecode(response.body);
+
+      if (!mounted) return;
+
+      if (response.statusCode == 200 && data['exists'] == true) {
+        setState(() {
+          _profileId = int.tryParse(data['profile_id'].toString());
+          _profileName = data['full_name']?.toString();
+        });
+
+        if (_profileId != null) {
+          _message('پروفایل شناسایی شد. فرم را تکمیل کنید.');
+        } else {
+          _message('شناسه پروفایل معتبر نیست.');
+        }
+      } else if (response.statusCode == 200) {
+        _message('پروفایلی با این شماره پیدا نشد. ابتدا پروفایل اصلی را ثبت کنید.');
+      } else {
+        _message('خطا در بررسی شماره موبایل.');
+      }
+    } catch (e) {
+      if (mounted) {
+        _message('ارتباط با سرور برقرار نشد. روشن بودن سرور را بررسی کنید.');
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _checkingPhone = false);
+      }
+    }
+  }
+
+  Future<void> _submitForm() async {
+    if (_profileId == null) {
+      _message('ابتدا شماره موبایل و پروفایل خود را تأیید کنید.');
+      return;
+    }
+
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() => _submitting = true);
+
+    try {
+      final response = await http.post(
+        Uri.parse('$serverUrl/jobs/postings'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'profile_id': _profileId,
+          'title': _titleController.text.trim(),
+          'required_skills': _skillsController.text.trim(),
+          'worker_count': int.parse(_countController.text.trim()),
+          'job_type': _jobType,
+          'workplace': _workplaceController.text.trim(),
+          'address': _addressController.text.trim(),
+          'duration': _durationController.text.trim(),
+          'start_time': _startTimeController.text.trim(),
+          'village_id': 1,
+        }),
+      ).timeout(const Duration(seconds: 20));
+
+      final data = jsonDecode(response.body);
+
+      if (!mounted) return;
+
+      if (response.statusCode == 201) {
+        _message('درخواست شما ثبت شد و پس از تأیید منتشر می‌شود.');
+        Navigator.pop(context);
+      } else {
+        _message(data['error']?.toString() ?? 'ثبت درخواست انجام نشد.');
+      }
+    } catch (e) {
+      if (mounted) {
+        _message('ارتباط با سرور برقرار نشد. دوباره تلاش کنید.');
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _submitting = false);
+      }
+    }
+  }
+
+  InputDecoration _decoration(String label, {String? hint}) {
+    return InputDecoration(
+      labelText: label,
+      hintText: hint,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+      ),
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: 14,
+        vertical: 14,
+      ),
+    );
+  }
+
+  Widget _field(
+    TextEditingController controller,
+    String label, {
+    String? hint,
+    TextInputType keyboardType = TextInputType.text,
+    bool required = false,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: TextFormField(
+        controller: controller,
+        keyboardType: keyboardType,
+        decoration: _decoration(label, hint: hint),
+        validator: (value) {
+          if (required && (value == null || value.trim().isEmpty)) {
+            return 'این قسمت را تکمیل کنید.';
+          }
+          return null;
+        },
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -3176,18 +3368,147 @@ class JobRequestPage extends StatelessWidget {
         backgroundColor: const Color(0xFF145A32),
         foregroundColor: Colors.white,
       ),
-      body: const Center(
-        child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Text(
-            'ثبت درخواست نیروی کار\n\n'
-            'در این بخش کارفرما می‌تواند نوع کار، تعداد نیرو، '
-            'مهارت موردنیاز، محل انجام کار، مدت و زمان شروع را ثبت کند.\n\n'
-            'اطلاعات تماس از پروفایل اصلی دریافت خواهد شد. '
-            'در این سامانه فیلد دستمزد وجود ندارد.',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 16, height: 1.8),
-          ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(18),
+          children: [
+            const Text(
+              'ثبت درخواست نیروی کار',
+              style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 10),
+            const Text(
+              'برای ثبت درخواست، ابتدا پروفایل اصلی خود را شناسایی کنید.',
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 22),
+
+            _field(
+              _phoneController,
+              'شماره موبایل صاحب پروفایل',
+              keyboardType: TextInputType.phone,
+              required: true,
+            ),
+
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: _checkingPhone ? null : _checkPhone,
+                child: _checkingPhone
+                    ? const CircularProgressIndicator()
+                    : const Text('بررسی پروفایل'),
+              ),
+            ),
+
+            if (_profileId != null) ...[
+              const SizedBox(height: 12),
+              Card(
+                color: Colors.green.shade50,
+                child: ListTile(
+                  leading: const Icon(Icons.verified, color: Colors.green),
+                  title: Text(_profileName ?? 'پروفایل شناسایی شد'),
+                  subtitle: const Text('اطلاعات تماس از پروفایل اصلی دریافت می‌شود.'),
+                ),
+              ),
+              const SizedBox(height: 22),
+
+              Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _field(
+                      _titleController,
+                      'عنوان کار',
+                      hint: 'مثلاً کارگر ساختمانی موردنیاز است',
+                      required: true,
+                    ),
+
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: DropdownButtonFormField<String>(
+                        value: _jobType,
+                        decoration: _decoration('نوع کار'),
+                        items: _jobTypes.map((type) {
+                          return DropdownMenuItem(
+                            value: type,
+                            child: Text(type),
+                          );
+                        }).toList(),
+                        onChanged: (value) {
+                          if (value != null) {
+                            setState(() => _jobType = value);
+                          }
+                        },
+                      ),
+                    ),
+
+                    _field(
+                      _countController,
+                      'تعداد نیروی موردنیاز',
+                      keyboardType: TextInputType.number,
+                      required: true,
+                    ),
+
+                    _field(
+                      _skillsController,
+                      'مهارت موردنیاز',
+                      hint: 'مثلاً بنایی، جوشکاری یا کارگر ساده',
+                      required: true,
+                    ),
+
+                    _field(
+                      _workplaceController,
+                      'محل یا نوع محل انجام کار',
+                      hint: 'مثلاً ساختمان مسکونی یا زمین کشاورزی',
+                    ),
+
+                    _field(
+                      _addressController,
+                      'نشانی محل انجام کار',
+                    ),
+
+                    _field(
+                      _durationController,
+                      'مدت انجام کار',
+                      hint: 'مثلاً سه روز یا یک ماه',
+                    ),
+
+                    _field(
+                      _startTimeController,
+                      'زمان شروع کار',
+                      hint: 'مثلاً از هفته آینده',
+                    ),
+
+                    const SizedBox(height: 8),
+                    const Text(
+                      'توافق مالی مستقیماً بین کارفرما و نیروی کار انجام می‌شود.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.black54),
+                    ),
+                    const SizedBox(height: 18),
+
+                    ElevatedButton.icon(
+                      onPressed: _submitting ? null : _submitForm,
+                      icon: const Icon(Icons.send),
+                      label: Padding(
+                        padding: const EdgeInsets.all(13),
+                        child: Text(
+                          _submitting ? 'در حال ثبت...' : 'ثبت درخواست نیرو',
+                          style: const TextStyle(fontSize: 16),
+                        ),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF145A32),
+                        foregroundColor: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
         ),
       ),
     );
