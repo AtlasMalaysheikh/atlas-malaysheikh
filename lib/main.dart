@@ -1340,6 +1340,21 @@ class _AdminPanelPageState extends State<AdminPanelPage> {
                 },
               ),
             ),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                icon: const Icon(Icons.verified_user),
+                label: const Text('مدیریت پروفایل کاربران'),
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => AdminProfilesPage(token: widget.token),
+                    ),
+                  );
+                },
+              ),
+            ),
             const SizedBox(height: 12),
             TextField(
               controller: searchController,
@@ -4067,6 +4082,264 @@ class _JobRequestPageState extends State<JobRequestPage> {
                 ),
               ),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+
+class AdminProfilesPage extends StatefulWidget {
+  final String token;
+
+  const AdminProfilesPage({super.key, required this.token});
+
+  @override
+  State<AdminProfilesPage> createState() => _AdminProfilesPageState();
+}
+
+class _AdminProfilesPageState extends State<AdminProfilesPage> {
+  final String serverUrl = 'http://127.0.0.1:5000';
+
+  List<dynamic> profiles = [];
+  String status = 'pending';
+  bool loading = false;
+  String error = '';
+
+  Map<String, String> get headers => {
+        'Authorization': 'Bearer ${widget.token}',
+        'Content-Type': 'application/json',
+      };
+
+  @override
+  void initState() {
+    super.initState();
+    loadProfiles();
+  }
+
+  Future<void> loadProfiles() async {
+    setState(() {
+      loading = true;
+      error = '';
+    });
+
+    try {
+      final uri = Uri.parse('$serverUrl/admin/profiles')
+          .replace(queryParameters: {'status': status});
+
+      final response = await http.get(uri, headers: headers);
+
+      if (response.statusCode != 200) {
+        throw Exception('خطا در دریافت پروفایل‌ها: ${response.statusCode}');
+      }
+
+      final decoded = jsonDecode(response.body);
+      if (decoded is! List) {
+        throw Exception('پاسخ سرور معتبر نیست');
+      }
+
+      if (!mounted) return;
+      setState(() => profiles = decoded);
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Future<void> reviewProfile(int id, String action) async {
+    final approve = action == 'approve';
+    final title = approve ? 'تأیید' : 'رد';
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('$title پروفایل'),
+        content: Text('آیا از $title این پروفایل مطمئن هستید؟'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('انصراف'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(title),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    try {
+      final response = await http.post(
+        Uri.parse('$serverUrl/admin/profiles/$id/$action'),
+        headers: headers,
+      );
+
+      if (response.statusCode != 200) {
+        throw Exception('خطا در ثبت تصمیم: ${response.statusCode}');
+      }
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('پروفایل با موفقیت $title شد')),
+      );
+
+      await loadProfiles();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('خطا: $e')),
+      );
+    }
+  }
+
+  String statusLabel(String value) {
+    switch (value) {
+      case 'pending':
+        return 'در انتظار بررسی';
+      case 'approved':
+        return 'تأیید شده';
+      case 'rejected':
+        return 'رد شده';
+      default:
+        return value;
+    }
+  }
+
+  Widget profileCard(Map<String, dynamic> item) {
+    final id = (item['id'] as num).toInt();
+    final currentStatus = '${item['status'] ?? ''}';
+    final name = '${item['full_name'] ?? 'بدون نام'}';
+    final bio = '${item['bio'] ?? ''}';
+    final createdAt = '${item['created_at'] ?? ''}';
+    final phoneVerified = item['phone_verified'] == 1 ||
+        item['phone_verified'] == true;
+
+    return Card(
+      margin: const EdgeInsets.symmetric(vertical: 6),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              name,
+              style: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            if (bio.trim().isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text('توضیحات: $bio'),
+            ],
+            if (createdAt.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text('تاریخ ثبت: $createdAt'),
+            ],
+            const SizedBox(height: 6),
+            Text(
+              phoneVerified
+                  ? 'وضعیت تلفن: تأیید شده'
+                  : 'وضعیت تلفن: تأیید نشده',
+              style: TextStyle(
+                color: phoneVerified ? Colors.green : Colors.orange,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text('وضعیت پروفایل: ${statusLabel(currentStatus)}'),
+            if (currentStatus == 'pending') ...[
+              const Divider(),
+              Wrap(
+                spacing: 8,
+                children: [
+                  TextButton.icon(
+                    onPressed: () => reviewProfile(id, 'approve'),
+                    icon: const Icon(Icons.check_circle, color: Colors.green),
+                    label: const Text('تأیید پروفایل'),
+                  ),
+                  TextButton.icon(
+                    onPressed: () => reviewProfile(id, 'reject'),
+                    icon: const Icon(Icons.cancel, color: Colors.red),
+                    label: const Text('رد پروفایل'),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('مدیریت پروفایل کاربران'),
+        backgroundColor: Colors.green.shade900,
+        foregroundColor: Colors.white,
+        actions: [
+          IconButton(
+            onPressed: loadProfiles,
+            icon: const Icon(Icons.refresh),
+            tooltip: 'به‌روزرسانی',
+          ),
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: loadProfiles,
+        child: ListView(
+          padding: const EdgeInsets.all(12),
+          children: [
+            DropdownButtonFormField<String>(
+              value: status,
+              decoration: const InputDecoration(
+                labelText: 'وضعیت پروفایل‌ها',
+                border: OutlineInputBorder(),
+              ),
+              items: const [
+                DropdownMenuItem(
+                  value: 'pending',
+                  child: Text('در انتظار بررسی'),
+                ),
+                DropdownMenuItem(
+                  value: 'approved',
+                  child: Text('تأیید شده'),
+                ),
+                DropdownMenuItem(
+                  value: 'rejected',
+                  child: Text('رد شده'),
+                ),
+                DropdownMenuItem(
+                  value: 'all',
+                  child: Text('همه'),
+                ),
+              ],
+              onChanged: (value) {
+                if (value == null) return;
+                setState(() => status = value);
+                loadProfiles();
+              },
+            ),
+            const SizedBox(height: 12),
+            if (loading) const Center(child: CircularProgressIndicator()),
+            if (error.isNotEmpty)
+              Text(error, style: const TextStyle(color: Colors.red)),
+            if (!loading && error.isEmpty && profiles.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(24),
+                child: Center(child: Text('پروفایلی پیدا نشد')),
+              ),
+            ...profiles.map(
+              (item) => profileCard(
+                Map<String, dynamic>.from(item as Map),
+              ),
+            ),
           ],
         ),
       ),

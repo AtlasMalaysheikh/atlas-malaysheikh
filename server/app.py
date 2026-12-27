@@ -335,6 +335,73 @@ def admin_review_job(kind, record_id, action):
         conn.close()
 
 
+# مدیریت پروفایل‌های کاربران
+@app.route("/admin/profiles", methods=["GET"])
+@admin_required
+def admin_list_profiles():
+    status = request.args.get("status", "pending")
+    if status not in ("pending", "approved", "rejected", "all"):
+        return jsonify({"error": "وضعیت نامعتبر است"}), 400
+
+    conn = connect_db()
+    try:
+        sql = """
+            SELECT id, full_name, phone_verified, photo_path,
+                   bio, created_at, status
+            FROM profiles
+        """
+        params = []
+
+        if status != "all":
+            sql += " WHERE status = ?"
+            params.append(status)
+
+        sql += " ORDER BY created_at DESC"
+        rows = conn.execute(sql, params).fetchall()
+        return jsonify([dict(row) for row in rows])
+    finally:
+        conn.close()
+
+
+@app.route("/admin/profiles/<int:profile_id>/<action>", methods=["POST"])
+@admin_required
+def admin_review_profile(profile_id, action):
+    if action not in ("approve", "reject"):
+        return jsonify({"error": "عملیات نامعتبر است"}), 400
+
+    new_status = "approved" if action == "approve" else "rejected"
+    conn = connect_db()
+
+    try:
+        cursor = conn.execute(
+            """
+            UPDATE profiles
+            SET status = ?
+            WHERE id = ? AND status = 'pending'
+            """,
+            (new_status, profile_id)
+        )
+
+        if cursor.rowcount == 0:
+            conn.rollback()
+            return jsonify({
+                "error": "پروفایل پیدا نشد یا قبلاً بررسی شده است"
+            }), 404
+
+        conn.commit()
+        return jsonify({
+            "message": "وضعیت پروفایل تغییر کرد",
+            "id": profile_id,
+            "status": new_status
+        })
+    except Exception:
+        conn.rollback()
+        app.logger.exception("Profile review failed")
+        return jsonify({"error": "بررسی پروفایل انجام نشد"}), 500
+    finally:
+        conn.close()
+
+
 @app.route("/")
 def home():
     return jsonify({
