@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+
+# Secrets
+.env
+admin_token.txt
+*.key
+*.secret
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
+# Uploads and backups
+uploads/
+backup_*/
+*.backup
