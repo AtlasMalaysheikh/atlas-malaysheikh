@@ -8,6 +8,7 @@ from functools import wraps
 from uuid import uuid4
 from flask import send_from_directory
 from jobs_api import register_jobs_routes
+from auth_api import register_auth_routes
 
 app = Flask(__name__)
 
@@ -24,7 +25,9 @@ def connect_db():
     return conn
 
 
-register_jobs_routes(app, connect_db)
+get_current_user = register_auth_routes(app, connect_db, BASE_DIR)
+app.config["VILLAGE_ID"] = 1
+register_jobs_routes(app, connect_db, get_current_user)
 
 
 
@@ -35,8 +38,12 @@ app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
 
 @app.route("/profiles/<int:profile_id>/photo", methods=["POST"])
 def upload_profile_photo(profile_id):
-    if request.remote_addr not in ("127.0.0.1", "::1"):
-        return jsonify({"error": "دسترسی غیرمجاز"}), 403
+    current_user = get_current_user()
+    if not current_user:
+        return jsonify({"error": "ابتدا وارد حساب شوید"}), 401
+
+    if current_user["id"] != profile_id:
+        return jsonify({"error": "اجازه تغییر عکس این پروفایل را ندارید"}), 403
 
     uploaded = request.files.get("photo")
     if not uploaded or not uploaded.filename:
@@ -417,43 +424,32 @@ def health():
 
 @app.route("/businesses", methods=["POST"])
 def add_business():
+    current_user = get_current_user()
+    if not current_user:
+        return jsonify({"error": "ابتدا وارد حساب شوید"}), 401
+
     data = request.get_json(silent=True) or {}
-    required = ["name", "owner", "phone", "category"]
+    required = ["name", "category"]
 
     if any(not str(data.get(field, "")).strip() for field in required):
         return jsonify({"error": "اطلاعات ضروری کامل نیست"}), 400
 
     name = data["name"].strip()
-    owner = data["owner"].strip()
-    phone = data["phone"].strip()
     category = data["category"].strip()
+    profile_id = current_user["id"]
+    owner = current_user["full_name"]
+    phone = current_user["phone"]
     now = datetime.now().isoformat()
 
     conn = connect_db()
-
     try:
         profile = conn.execute(
-            "SELECT id, full_name FROM profiles WHERE phone = ?",
-            (phone,)
+            "SELECT id FROM profiles WHERE id = ?",
+            (profile_id,)
         ).fetchone()
 
-        if profile:
-            profile_id = profile["id"]
-            owner = profile["full_name"]
-        else:
-            cursor = conn.execute("""
-                INSERT INTO profiles
-                (full_name, phone, phone_verified, address,
-                 allow_phone, status, created_at)
-                VALUES (?, ?, 0, ?, ?, 'pending', ?)
-            """, (
-                owner,
-                phone,
-                data.get("address", ""),
-                1 if data.get("allow_phone") else 0,
-                now
-            ))
-            profile_id = cursor.lastrowid
+        if not profile:
+            return jsonify({"error": "پروفایل صاحب حساب پیدا نشد"}), 404
 
         cursor = conn.execute("""
             INSERT INTO businesses
@@ -465,8 +461,8 @@ def add_business():
             owner,
             phone,
             category,
-            data.get("address", ""),
-            data.get("description", ""),
+            data.get("address", "").strip(),
+            data.get("description", "").strip(),
             1 if data.get("allow_phone") else 0,
             now,
             profile_id
@@ -475,13 +471,12 @@ def add_business():
         business_id = cursor.lastrowid
         conn.commit()
 
-    except Exception as e:
+    except Exception:
         conn.rollback()
-        conn.close()
         app.logger.exception("Business registration failed")
         return jsonify({"error": "ثبت درخواست انجام نشد"}), 500
-
-    conn.close()
+    finally:
+        conn.close()
 
     return jsonify({
         "message": "درخواست ثبت شد و منتظر تأیید مدیر است",
@@ -489,7 +484,6 @@ def add_business():
         "profile_id": profile_id,
         "status": "pending"
     }), 201
-
 
 @app.route("/businesses", methods=["GET"])
 def list_businesses():
@@ -1038,8 +1032,13 @@ def public_profile(profile_id):
 # پروفایل شخصی آزمایشی؛ فقط دسترسی محلی
 @app.route("/profiles/<int:profile_id>/private", methods=["GET"])
 def private_profile(profile_id):
-    if request.remote_addr not in ("127.0.0.1", "::1"):
-        return jsonify({"error": "دسترسی غیرمجاز"}), 403
+    current_user = get_current_user()
+
+    if not current_user:
+        return jsonify({"error": "ابتدا وارد حساب شوید"}), 401
+
+    if current_user["id"] != profile_id:
+        return jsonify({"error": "اجازه مشاهده این پروفایل را ندارید"}), 403
 
     conn = connect_db()
     try:
@@ -1102,8 +1101,13 @@ def private_profile(profile_id):
 # ثبت درخواست ویرایش پروفایل؛ فقط برای نمونه محلی
 @app.route("/profiles/<int:profile_id>/edit-request", methods=["POST"])
 def create_profile_edit_request(profile_id):
-    if request.remote_addr not in ("127.0.0.1", "::1"):
-        return jsonify({"error": "دسترسی غیرمجاز"}), 403
+    current_user = get_current_user()
+
+    if not current_user:
+        return jsonify({"error": "ابتدا وارد حساب شوید"}), 401
+
+    if current_user["id"] != profile_id:
+        return jsonify({"error": "اجازه ویرایش این پروفایل را ندارید"}), 403
 
     data = request.get_json(silent=True) or {}
 
@@ -1417,11 +1421,12 @@ def admin_delete_profile_role(role_id):
 # ثبت درخواست ویرایش یا حذف کسب‌وکار توسط مالک
 @app.route("/businesses/<int:business_id>/edit-request", methods=["POST"])
 def business_edit_request(business_id):
-    data = request.get_json(silent=True) or {}
-    profile_id = data.get("profile_id")
+    current_user = get_current_user()
+    if not current_user:
+        return jsonify({"error": "ابتدا وارد حساب شوید"}), 401
 
-    if not profile_id:
-        return jsonify({"error": "شناسه پروفایل لازم است"}), 400
+    data = request.get_json(silent=True) or {}
+    profile_id = current_user["id"]
 
     allowed = [
         "name", "owner", "phone", "category",
@@ -1474,11 +1479,11 @@ def business_edit_request(business_id):
 
 @app.route("/businesses/<int:business_id>/delete-request", methods=["POST"])
 def business_delete_request(business_id):
-    data = request.get_json(silent=True) or {}
-    profile_id = data.get("profile_id")
+    current_user = get_current_user()
+    if not current_user:
+        return jsonify({"error": "ابتدا وارد حساب شوید"}), 401
 
-    if not profile_id:
-        return jsonify({"error": "شناسه پروفایل لازم است"}), 400
+    profile_id = current_user["id"]
 
     conn = connect_db()
     try:

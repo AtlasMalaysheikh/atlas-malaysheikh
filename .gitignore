@@ -19,3 +19,6 @@ admin_token.txt
 uploads/
 backup_*/
 *.backup
+arianet_token.txt
+
+auth_secret.txt

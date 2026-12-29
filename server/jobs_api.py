@@ -16,10 +16,7 @@ VEHICLE_TYPES = [
 AVAILABILITY = ["available", "busy", "inactive"]
 
 
-def register_jobs_routes(app, connect_db):
-
-    def local_only():
-        return request.remote_addr in ("127.0.0.1", "::1")
+def register_jobs_routes(app, connect_db, get_current_user):
 
     def forbidden_salary(data):
         return "salary" in data or "expected_salary" in data
@@ -43,15 +40,17 @@ def register_jobs_routes(app, connect_db):
 
     @app.route("/jobs/seekers", methods=["POST"])
     def create_job_seeker():
-        if not local_only():
-            return jsonify({"error": "دسترسی غیرمجاز"}), 403
+        current_user = get_current_user()
+        if not current_user:
+            return jsonify({"error": "ابتدا وارد حساب شوید"}), 401
+        profile_id = current_user["id"]
 
         data = request.get_json(silent=True) or {}
 
         if forbidden_salary(data):
             return jsonify({"error": "ثبت دستمزد در سامانه مجاز نیست"}), 400
 
-        required = ["profile_id", "skills", "job_type"]
+        required = ["skills", "job_type"]
         if any(not data.get(key) for key in required):
             return jsonify({"error": "اطلاعات ضروری کامل نیست"}), 400
 
@@ -59,10 +58,10 @@ def register_jobs_routes(app, connect_db):
         if availability not in AVAILABILITY:
             return jsonify({"error": "وضعیت آمادگی کار نامعتبر است"}), 400
 
-        village_id = data.get("village_id", 1)
+        village_id = app.config.get("VILLAGE_ID", 1)
         conn = connect_db()
         try:
-            if not profile_and_village(conn, data["profile_id"], village_id):
+            if not profile_and_village(conn, profile_id, village_id):
                 return jsonify({"error": "پروفایل یا روستا معتبر نیست"}), 400
 
             now = datetime.now().isoformat()
@@ -73,7 +72,7 @@ def register_jobs_routes(app, connect_db):
                  availability_status)
                 VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?)
             """, (
-                data["profile_id"], data["skills"], data.get("experience"),
+                profile_id, data["skills"], data.get("experience"),
                 data["job_type"], data.get("description"), now, village_id,
                 data.get("activity_area", ""), availability
             ))
@@ -91,10 +90,8 @@ def register_jobs_routes(app, connect_db):
 
     @app.route("/jobs/seekers", methods=["GET"])
     def list_job_seekers():
-        if not local_only():
-            return jsonify({"error": "دسترسی غیرمجاز"}), 403
 
-        village_id = request.args.get("village_id", 1, type=int)
+        village_id = app.config.get("VILLAGE_ID", 1)
         conn = connect_db()
         try:
             rows = conn.execute("""
@@ -127,8 +124,10 @@ def register_jobs_routes(app, connect_db):
 
     @app.route("/jobs/groups", methods=["POST"])
     def create_worker_group():
-        if not local_only():
-            return jsonify({"error": "دسترسی غیرمجاز"}), 403
+        current_user = get_current_user()
+        if not current_user:
+            return jsonify({"error": "ابتدا وارد حساب شوید"}), 401
+        profile_id = current_user["id"]
 
         data = request.get_json(silent=True) or {}
         if forbidden_salary(data):
@@ -139,13 +138,13 @@ def register_jobs_routes(app, connect_db):
         except (ValueError, TypeError):
             count = 0
 
-        if not data.get("profile_id") or not data.get("specialty") or count < 1:
+        if not data.get("specialty") or count < 1:
             return jsonify({"error": "اطلاعات گروه کامل یا معتبر نیست"}), 400
 
-        village_id = data.get("village_id", 1)
+        village_id = app.config.get("VILLAGE_ID", 1)
         conn = connect_db()
         try:
-            if not profile_and_village(conn, data["profile_id"], village_id):
+            if not profile_and_village(conn, profile_id, village_id):
                 return jsonify({"error": "پروفایل یا روستا معتبر نیست"}), 400
 
             cur = conn.execute("""
@@ -154,7 +153,7 @@ def register_jobs_routes(app, connect_db):
                  activity_area, status, created_at)
                 VALUES (?, ?, ?, ?, ?, 'pending', ?)
             """, (
-                data["profile_id"], village_id, data["specialty"],
+                profile_id, village_id, data["specialty"],
                 count, data.get("activity_area", ""),
                 datetime.now().isoformat()
             ))
@@ -172,10 +171,8 @@ def register_jobs_routes(app, connect_db):
 
     @app.route("/jobs/groups", methods=["GET"])
     def list_worker_groups():
-        if not local_only():
-            return jsonify({"error": "دسترسی غیرمجاز"}), 403
 
-        village_id = request.args.get("village_id", 1, type=int)
+        village_id = app.config.get("VILLAGE_ID", 1)
         conn = connect_db()
         try:
             rows = conn.execute("""
@@ -205,8 +202,10 @@ def register_jobs_routes(app, connect_db):
 
     @app.route("/jobs/drivers", methods=["POST"])
     def create_driver():
-        if not local_only():
-            return jsonify({"error": "دسترسی غیرمجاز"}), 403
+        current_user = get_current_user()
+        if not current_user:
+            return jsonify({"error": "ابتدا وارد حساب شوید"}), 401
+        profile_id = current_user["id"]
 
         data = request.get_json(silent=True) or {}
         if forbidden_salary(data):
@@ -215,13 +214,10 @@ def register_jobs_routes(app, connect_db):
         if data.get("vehicle_type") not in VEHICLE_TYPES:
             return jsonify({"error": "نوع وسیله نقلیه معتبر نیست"}), 400
 
-        if not data.get("profile_id"):
-            return jsonify({"error": "شناسه پروفایل لازم است"}), 400
-
-        village_id = data.get("village_id", 1)
+        village_id = app.config.get("VILLAGE_ID", 1)
         conn = connect_db()
         try:
-            if not profile_and_village(conn, data["profile_id"], village_id):
+            if not profile_and_village(conn, profile_id, village_id):
                 return jsonify({"error": "پروفایل یا روستا معتبر نیست"}), 400
 
             cur = conn.execute("""
@@ -230,7 +226,7 @@ def register_jobs_routes(app, connect_db):
                  status, created_at)
                 VALUES (?, ?, ?, ?, 'pending', ?)
             """, (
-                data["profile_id"], village_id, data["vehicle_type"],
+                profile_id, village_id, data["vehicle_type"],
                 data.get("activity_area", ""),
                 datetime.now().isoformat()
             ))
@@ -248,10 +244,8 @@ def register_jobs_routes(app, connect_db):
 
     @app.route("/jobs/drivers", methods=["GET"])
     def list_drivers():
-        if not local_only():
-            return jsonify({"error": "دسترسی غیرمجاز"}), 403
 
-        village_id = request.args.get("village_id", 1, type=int)
+        village_id = app.config.get("VILLAGE_ID", 1)
         conn = connect_db()
         try:
             rows = conn.execute("""
@@ -281,14 +275,16 @@ def register_jobs_routes(app, connect_db):
 
     @app.route("/jobs/postings", methods=["POST"])
     def create_job_posting():
-        if not local_only():
-            return jsonify({"error": "دسترسی غیرمجاز"}), 403
+        current_user = get_current_user()
+        if not current_user:
+            return jsonify({"error": "ابتدا وارد حساب شوید"}), 401
+        profile_id = current_user["id"]
 
         data = request.get_json(silent=True) or {}
         if forbidden_salary(data):
             return jsonify({"error": "ثبت دستمزد مجاز نیست"}), 400
 
-        required = ["profile_id", "title", "required_skills", "worker_count"]
+        required = ["title", "required_skills", "worker_count"]
         if any(not data.get(key) for key in required):
             return jsonify({"error": "اطلاعات ضروری درخواست کامل نیست"}), 400
 
@@ -299,10 +295,10 @@ def register_jobs_routes(app, connect_db):
         if count < 1:
             return jsonify({"error": "تعداد نیرو باید بیشتر از صفر باشد"}), 400
 
-        village_id = data.get("village_id", 1)
+        village_id = app.config.get("VILLAGE_ID", 1)
         conn = connect_db()
         try:
-            if not profile_and_village(conn, data["profile_id"], village_id):
+            if not profile_and_village(conn, profile_id, village_id):
                 return jsonify({"error": "پروفایل یا روستا معتبر نیست"}), 400
 
             cur = conn.execute("""
@@ -312,7 +308,7 @@ def register_jobs_routes(app, connect_db):
                  status, created_at, village_id, duration, start_time)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?)
             """, (
-                data["profile_id"], data["title"], data.get("workplace"),
+                profile_id, data["title"], data.get("workplace"),
                 data.get("description"), data["required_skills"], count,
                 data.get("job_type"), data.get("address"),
                 datetime.now().isoformat(), village_id,
@@ -332,10 +328,8 @@ def register_jobs_routes(app, connect_db):
 
     @app.route("/jobs/postings", methods=["GET"])
     def list_job_postings():
-        if not local_only():
-            return jsonify({"error": "دسترسی غیرمجاز"}), 403
 
-        village_id = request.args.get("village_id", 1, type=int)
+        village_id = app.config.get("VILLAGE_ID", 1)
         conn = connect_db()
         try:
             rows = conn.execute("""
