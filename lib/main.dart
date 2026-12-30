@@ -2465,7 +2465,6 @@ class MyProfilePage extends StatefulWidget {
 
 class _MyProfilePageState extends State<MyProfilePage> {
   static const String serverUrl = 'http://127.0.0.1:5000';
-  static const int testProfileId = 2;
 
   late Future<Map<String, dynamic>> profileFuture;
 
@@ -2475,9 +2474,39 @@ class _MyProfilePageState extends State<MyProfilePage> {
     profileFuture = loadProfile();
   }
 
+  int? currentProfileId;
+
+  Future<Map<String, String>> _profileAuthHeaders() async {
+    final token = await AuthService.getToken();
+    if (token == null || token.isEmpty) {
+      throw Exception('ابتدا وارد حساب شوید');
+    }
+    return {
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer $token',
+    };
+  }
+
   Future<Map<String, dynamic>> loadProfile() async {
+    final token = await AuthService.getToken();
+    if (token == null || token.isEmpty) {
+      throw Exception('ابتدا وارد حساب شوید');
+    }
+
+    final me = await AuthService.getMe();
+    final profile = me['profile'];
+    if (profile is! Map || profile['id'] == null) {
+      throw Exception('اطلاعات حساب کاربری دریافت نشد');
+    }
+
+    currentProfileId = int.tryParse(profile['id'].toString());
+    if (currentProfileId == null) {
+      throw Exception('شناسه پروفایل معتبر نیست');
+    }
+
     final response = await http.get(
-      Uri.parse('$serverUrl/profiles/$testProfileId/private'),
+      Uri.parse('$serverUrl/profiles/$currentProfileId/private'),
+      headers: {'Authorization': 'Bearer $token'},
     ).timeout(const Duration(seconds: 15));
 
     if (response.statusCode != 200) {
@@ -2624,9 +2653,8 @@ class _MyProfilePageState extends State<MyProfilePage> {
                 try {
                   final response = await http.post(
                     Uri.parse('$serverUrl/businesses/${item['id']}/edit-request'),
-                    headers: {'Content-Type': 'application/json'},
+                    headers: await _profileAuthHeaders(),
                     body: jsonEncode({
-                      'profile_id': testProfileId,
                       'name': name.text.trim(),
                       'owner': owner.text.trim(),
                       'phone': phone.text.trim(),
@@ -2697,8 +2725,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
     try {
       final response = await http.post(
         Uri.parse('$serverUrl/businesses/${item['id']}/delete-request'),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'profile_id': testProfileId}),
+        headers: await _profileAuthHeaders(),
       ).timeout(const Duration(seconds: 15));
 
       final result = jsonDecode(response.body);
@@ -2877,11 +2904,9 @@ class _MyProfilePageState extends State<MyProfilePage> {
                           try {
                             final response = await http.post(
                               Uri.parse(
-                                '$serverUrl/profiles/$testProfileId/edit-request',
+                                '$serverUrl/profiles/${currentProfileId!}/edit-request',
                               ),
-                              headers: {
-                                'Content-Type': 'application/json',
-                              },
+                              headers: await _profileAuthHeaders(),
                               body: jsonEncode({
                                 'full_name': nameController.text.trim(),
                                 'bio': bioController.text.trim(),
@@ -2965,8 +2990,13 @@ class _MyProfilePageState extends State<MyProfilePage> {
 
       final request = http.MultipartRequest(
         'POST',
-        Uri.parse('$serverUrl/profiles/$testProfileId/photo'),
+        Uri.parse('$serverUrl/profiles/${currentProfileId!}/photo'),
       );
+      final token = await AuthService.getToken();
+      if (token == null || token.isEmpty) {
+        throw Exception('ابتدا وارد حساب شوید');
+      }
+      request.headers['Authorization'] = 'Bearer $token';
 
       request.files.add(
         await http.MultipartFile.fromPath('photo', image.path),
