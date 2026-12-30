@@ -177,10 +177,12 @@ def register_auth_routes(app, connect_db, base_dir):
                 full_name = " ".join(
                     str(data.get("full_name") or "").strip().split()
                 )
-                if len(full_name) < 3 or len(full_name) > 100:
-                    return jsonify({
-                        "error": "برای ثبت‌نام، نام و نام خانوادگی معتبر وارد کنید"
-                    }), 400
+                if (
+                    len(full_name) < 3
+                    or len(full_name) > 100
+                    or not re.fullmatch(r'^[اآبپتثجچحخدذرزژسشصضطظعغفقکگلمنوهی]+(?: [اآبپتثجچحخدذرزژسشصضطظعغفقکگلمنوهی]+)*$', full_name)
+                ):
+                    return jsonify({"error": "نام و نام خانوادگی را فقط با حروف فارسی وارد کنید"}), 400
 
             recent = conn.execute("""
                 SELECT created_at

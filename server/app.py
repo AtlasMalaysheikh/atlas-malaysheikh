@@ -1,4 +1,5 @@
 import json
+import re
 from flask import Flask, request, jsonify
 import sqlite3
 import hmac
@@ -1115,8 +1116,11 @@ def create_profile_edit_request(profile_id):
     if not data or not set(data.keys()).issubset(allowed_fields):
         return jsonify({"error": "اطلاعات ارسالی نامعتبر است"}), 400
 
-    if "full_name" in data and not str(data["full_name"]).strip():
-        return jsonify({"error": "نام نمی‌تواند خالی باشد"}), 400
+    if "full_name" in data:
+        new_name = " ".join(str(data["full_name"]).strip().split())
+        if not re.fullmatch(r'^[اآبپتثجچحخدذرزژسشصضطظعغفقکگلمنوهی]+(?: [اآبپتثجچحخدذرزژسشصضطظعغفقکگلمنوهی]+)*$', new_name):
+            return jsonify({"error": "نام و نام خانوادگی را فقط با حروف فارسی وارد کنید"}), 400
+        data["full_name"] = new_name
 
     now = datetime.now().isoformat()
     conn = connect_db()

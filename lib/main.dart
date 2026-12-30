@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'auth_pages.dart';
@@ -103,6 +104,40 @@ class HomePage extends StatelessWidget {
             style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
           ),
           centerTitle: true,
+          leadingWidth: 48,
+          leading: IconButton(
+            tooltip: 'خروج از حساب کاربری',
+            icon: const Icon(Icons.logout),
+            onPressed: () async {
+              final confirmed = await showDialog<bool>(
+                context: context,
+                builder: (dialogContext) => AlertDialog(
+                  title: const Text('خروج از حساب'),
+                  content: const Text('آیا می‌خواهید از حساب کاربری خارج شوید؟'),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(dialogContext, false),
+                      child: const Text('انصراف'),
+                    ),
+                    FilledButton(
+                      onPressed: () => Navigator.pop(dialogContext, true),
+                      child: const Text('خروج'),
+                    ),
+                  ],
+                ),
+              );
+
+              if (confirmed == true) {
+                try {
+                  await AuthService.logout();
+                } catch (_) {
+                  // توکن در AuthService پاک می‌شود؛ خروج محلی ادامه می‌یابد.
+                } finally {
+                  authLogoutNotifier.value++;
+                }
+              }
+            },
+          ),
           actions: [
             IconButton(
               tooltip: 'پنل مدیریت',
@@ -2774,6 +2809,7 @@ class _MyProfilePageState extends State<MyProfilePage> {
                   children: [
                     TextField(
                       controller: nameController,
+                      inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[اآبپتثجچحخدذرزژسشصضطظعغفقکگلمنوهی ]'))],
                       decoration: const InputDecoration(
                         labelText: 'نام و نام خانوادگی',
                       ),
@@ -2824,10 +2860,11 @@ class _MyProfilePageState extends State<MyProfilePage> {
                   onPressed: submitting
                       ? null
                       : () async {
-                          if (nameController.text.trim().isEmpty) {
+                          final editedName = nameController.text.trim();
+                          if (!RegExp(r'^[اآبپتثجچحخدذرزژسشصضطظعغفقکگلمنوهی]+(?: [اآبپتثجچحخدذرزژسشصضطظعغفقکگلمنوهی]+)*$').hasMatch(editedName)) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
-                                content: Text('نام نمی‌تواند خالی باشد'),
+                                content: Text('نام و نام خانوادگی را فقط با حروف فارسی وارد کنید.'),
                               ),
                             );
                             return;

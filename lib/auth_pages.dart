@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'auth_service.dart';
+
+final ValueNotifier<int> authLogoutNotifier = ValueNotifier<int>(0);
 
 class AuthGate extends StatefulWidget {
   final Widget home;
@@ -18,7 +21,23 @@ class _AuthGateState extends State<AuthGate> {
   @override
   void initState() {
     super.initState();
+    authLogoutNotifier.addListener(_handleLogout);
     _checkSession();
+  }
+
+  void _handleLogout() {
+    if (mounted) {
+      setState(() {
+        authenticated = false;
+        checking = false;
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    authLogoutNotifier.removeListener(_handleLogout);
+    super.dispose();
   }
 
   Future<void> _checkSession() async {
@@ -103,6 +122,13 @@ class _LoginPageState extends State<LoginPage> {
       return;
     }
 
+    if (isSignup &&
+        (!RegExp(r'^[اآبپتثجچحخدذرزژسشصضطظعغفقکگلمنوهی]+(?: [اآبپتثجچحخدذرزژسشصضطظعغفقکگلمنوهی]+)*$').hasMatch(first) ||
+         !RegExp(r'^[اآبپتثجچحخدذرزژسشصضطظعغفقکگلمنوهی]+(?: [اآبپتثجچحخدذرزژسشصضطظعغفقکگلمنوهی]+)*$').hasMatch(last))) {
+      setState(() => error = 'نام و نام خانوادگی را فقط با حروف فارسی وارد کنید.');
+      return;
+    }
+
     setState(() {
       loading = true;
       error = null;
@@ -173,6 +199,7 @@ class _LoginPageState extends State<LoginPage> {
                       if (isSignup) ...[
                         TextField(
                           controller: firstNameController,
+    inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[اآبپتثجچحخدذرزژسشصضطظعغفقکگلمنوهی ]'))],
                           textInputAction: TextInputAction.next,
                           decoration: const InputDecoration(
                             labelText: 'نام',
@@ -182,6 +209,7 @@ class _LoginPageState extends State<LoginPage> {
                         const SizedBox(height: 14),
                         TextField(
                           controller: lastNameController,
+    inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[اآبپتثجچحخدذرزژسشصضطظعغفقکگلمنوهی ]'))],
                           textInputAction: TextInputAction.next,
                           decoration: const InputDecoration(
                             labelText: 'نام خانوادگی',
@@ -196,7 +224,6 @@ class _LoginPageState extends State<LoginPage> {
                         maxLength: 11,
                         decoration: const InputDecoration(
                           labelText: 'شماره موبایل',
-                          hintText: '09123456789',
                           border: OutlineInputBorder(),
                           counterText: '',
                         ),
