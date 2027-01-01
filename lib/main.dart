@@ -410,55 +410,93 @@ class HomePage extends StatelessWidget {
   }
 }
 
+
 class BusinessFormPage extends StatefulWidget {
   const BusinessFormPage({super.key});
 
   @override
-  State<BusinessFormPage> createState() =>
-      _BusinessFormPageState();
+  State<BusinessFormPage> createState() => _BusinessFormPageState();
 }
 
 class _BusinessFormPageState extends State<BusinessFormPage> {
   final nameController = TextEditingController();
   final addressController = TextEditingController();
   final descriptionController = TextEditingController();
+  final customSubcategoryController = TextEditingController();
 
-  String? selectedCategory;
+  static const String serverUrl = 'http://127.0.0.1:5000';
+
+  List<dynamic> categories = [];
+  int? selectedCategoryId;
+  int? selectedSubcategoryId;
+  bool categoriesLoading = true;
   bool allowPhone = false;
   bool isLoading = false;
 
-  // آدرس سرور آزمایشی روی همین گوشی
-  static const String serverUrl = 'http://127.0.0.1:5000';
+  Map<String, dynamic>? get selectedCategoryData {
+    for (final item in categories) {
+      if (item is Map &&
+          item['id'].toString() == selectedCategoryId.toString()) {
+        return Map<String, dynamic>.from(item);
+      }
+    }
+    return null;
+  }
 
-  final List<String> categories = [
-    'کشاورزی و زراعت',
-    'دامداری و دامپروری',
-    'طیور و پرورش پرندگان',
-    'باغداری و گلخانه',
-    'صنایع غذایی و تولیدات خانگی',
-    'ساختمان و مصالح ساختمانی',
-    'تأسیسات، برق و لوله‌کشی',
-    'تعمیرات خودرو و ماشین‌آلات',
-    'خدمات فنی و مهندسی',
-    'فروشگاه‌ها و بازرگانی',
-    'پوشاک و خیاطی',
-    'صنایع دستی و هنرهای سنتی',
-    'حمل‌ونقل و خدمات خودرو',
-    'پزشکی و سلامت',
-    'آموزش و خدمات فرهنگی',
-    'رایانه و فناوری',
-    'آرایشگری و خدمات زیبایی',
-    'رستوران، غذا و پذیرایی',
-    'مشاغل آزاد و خدمات عمومی',
-    'کارگران و نیروی کار',
-    'سایر مشاغل',
-  ];
+  List<dynamic> get selectedSubcategories {
+    final parent = selectedCategoryData;
+    if (parent == null || parent['subcategories'] is! List) return [];
+    return parent['subcategories'] as List<dynamic>;
+  }
+
+  Map<String, dynamic>? get selectedSubcategoryData {
+    for (final item in selectedSubcategories) {
+      if (item is Map &&
+          item['id'].toString() == selectedSubcategoryId.toString()) {
+        return Map<String, dynamic>.from(item);
+      }
+    }
+    return null;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    loadCategories();
+  }
+
+  Future<void> loadCategories() async {
+    try {
+      final response = await http
+          .get(Uri.parse('$serverUrl/business-categories'))
+          .timeout(const Duration(seconds: 15));
+
+      if (response.statusCode != 200) {
+        throw Exception('خطا در دریافت رسته‌ها: ${response.statusCode}');
+      }
+
+      final data = jsonDecode(utf8.decode(response.bodyBytes));
+      if (!mounted) return;
+
+      setState(() {
+        categories = data is List ? data : [];
+        categoriesLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => categoriesLoading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('دریافت فهرست رسته‌ها ناموفق بود: $e')),
+      );
+    }
+  }
 
   @override
   void dispose() {
     nameController.dispose();
-addressController.dispose();
+    addressController.dispose();
     descriptionController.dispose();
+    customSubcategoryController.dispose();
     super.dispose();
   }
 
@@ -486,25 +524,29 @@ addressController.dispose();
     );
   }
 
-
   Future<void> submitForm() async {
+    final parent = selectedCategoryData;
+    final child = selectedSubcategoryData;
+    final isOther = child?['code'] == 'other';
+
     if (nameController.text.trim().isEmpty ||
-        selectedCategory == null) {
+        parent == null ||
+        child == null ||
+        (isOther && customSubcategoryController.text.trim().isEmpty)) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('لطفاً نام کسب‌وکار و دسته شغلی را مشخص کنید.'),
+          content: Text(
+            'نام کسب‌وکار، رسته و زیرشاخه را مشخص کنید. برای سایر موارد عنوان دلخواه را بنویسید.',
+          ),
         ),
       );
       return;
     }
 
-    setState(() {
-      isLoading = true;
-    });
+    setState(() => isLoading = true);
 
     try {
       final token = await AuthService.getToken();
-
       if (token == null || token.isEmpty) {
         throw Exception('نشست کاربری معتبر نیست؛ دوباره وارد شوید.');
       }
@@ -517,7 +559,11 @@ addressController.dispose();
         },
         body: jsonEncode({
           'name': nameController.text.trim(),
-          'category': selectedCategory,
+          'category': parent['name'],
+          'category_id': parent['id'],
+          'subcategory_id': child['id'],
+          'custom_subcategory_name':
+              isOther ? customSubcategoryController.text.trim() : null,
           'address': addressController.text.trim(),
           'description': descriptionController.text.trim(),
           'allow_phone': allowPhone,
@@ -528,7 +574,6 @@ addressController.dispose();
 
       if (response.statusCode == 201) {
         final result = jsonDecode(response.body);
-
         await showDialog(
           context: context,
           builder: (dialogContext) => AlertDialog(
@@ -548,8 +593,8 @@ addressController.dispose();
         if (!mounted) return;
         Navigator.pop(context);
       } else {
-        String message = 'ثبت ناموفق بود. کد خطا: ${response.statusCode}';
-
+        String message =
+            'ثبت ناموفق بود. کد خطا: ${response.statusCode}';
         try {
           final body = jsonDecode(response.body);
           if (body is Map && body['error'] != null) {
@@ -567,14 +612,9 @@ addressController.dispose();
         SnackBar(content: Text('خطا: $e')),
       );
     } finally {
-      if (mounted) {
-        setState(() {
-          isLoading = false;
-        });
-      }
+      if (mounted) setState(() => isLoading = false);
     }
   }
-
 
   @override
   Widget build(BuildContext context) {
@@ -588,19 +628,14 @@ addressController.dispose();
             style: TextStyle(color: Colors.white),
           ),
           backgroundColor: const Color(0xFF145A32),
-          iconTheme: const IconThemeData(
-            color: Colors.white,
-          ),
+          iconTheme: const IconThemeData(color: Colors.white),
         ),
         body: ListView(
           padding: const EdgeInsets.all(18),
           children: [
             const Text(
               'اطلاعات کسب‌وکار خود را وارد کنید',
-              style: TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.bold,
-              ),
+              style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 20),
             const Text(
@@ -608,65 +643,106 @@ addressController.dispose();
               style: TextStyle(fontSize: 14, color: Colors.black87),
             ),
             const SizedBox(height: 18),
-            inputField('نام کسب‌وکار'
-, nameController),
+            inputField('نام کسب‌وکار', nameController),
 
-            DropdownButtonFormField<String>(
-              value: selectedCategory,
-              isExpanded: true,
-              decoration: InputDecoration(
-                labelText: 'دسته شغلی',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+            if (categoriesLoading)
+              const Center(child: CircularProgressIndicator())
+            else if (categories.isEmpty)
+              Column(
+                children: [
+                  const Text('فهرست رسته‌ها دریافت نشد.'),
+                  TextButton(
+                    onPressed: loadCategories,
+                    child: const Text('تلاش دوباره'),
+                  ),
+                ],
+              )
+            else ...[
+              DropdownButtonFormField<int>(
+                value: selectedCategoryId,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: '۱. انتخاب رسته اصلی',
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  filled: true,
+                  fillColor: Colors.white,
                 ),
-                filled: true,
-                fillColor: Colors.white,
+                items: categories.map((item) {
+                  final map = Map<String, dynamic>.from(item);
+                  return DropdownMenuItem<int>(
+                    value: int.tryParse(map['id'].toString()),
+                    child: Text(map['name'].toString()),
+                  );
+                }).toList(),
+                onChanged: (value) {
+                  setState(() {
+                    selectedCategoryId = value;
+                    selectedSubcategoryId = null;
+                    customSubcategoryController.clear();
+                  });
+                },
               ),
-              items: categories.map((category) {
-                return DropdownMenuItem(
-                  value: category,
-                  child: Text(category),
-                );
-              }).toList(),
-              onChanged: (value) {
-                setState(() {
-                  selectedCategory = value;
-                });
-              },
-            ),
+              const SizedBox(height: 14),
+              if (selectedCategoryId != null)
+                DropdownButtonFormField<int>(
+                  value: selectedSubcategoryId,
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    labelText: '۲. انتخاب زیرشاخه',
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    filled: true,
+                    fillColor: Colors.white,
+                  ),
+                  items: selectedSubcategories.map((item) {
+                    final map = Map<String, dynamic>.from(item);
+                    return DropdownMenuItem<int>(
+                      value: int.tryParse(map['id'].toString()),
+                      child: Text(map['name'].toString()),
+                    );
+                  }).toList(),
+                  onChanged: (value) {
+                    setState(() {
+                      selectedSubcategoryId = value;
+                      if (selectedSubcategoryData?['code'] != 'other') {
+                        customSubcategoryController.clear();
+                      }
+                    });
+                  },
+                ),
+              if (selectedSubcategoryData?['code'] == 'other') ...[
+                const SizedBox(height: 14),
+                inputField(
+                  'عنوان شغل یا تخصص خود را بنویسید',
+                  customSubcategoryController,
+                ),
+              ],
+            ],
 
             const SizedBox(height: 14),
-
-            inputField(
-              'نشانی کسب‌وکار',
-              addressController,
-            ),
-
+            inputField('نشانی کسب‌وکار', addressController),
             inputField(
               'توضیحات و خدمات کسب‌وکار',
               descriptionController,
               lines: 4,
             ),
-
             CheckboxListTile(
               value: allowPhone,
               onChanged: (value) {
-                setState(() {
-                  allowPhone = value ?? false;
-                });
+                setState(() => allowPhone = value ?? false);
               },
-              title: const Text(
-                'با نمایش عمومی شماره تماس خود موافقم.',
-              ),
+              title: const Text('با نمایش عمومی شماره تماس خود موافقم.'),
               controlAffinity: ListTileControlAffinity.leading,
             ),
-
             const SizedBox(height: 18),
-
             SizedBox(
               height: 52,
               child: ElevatedButton.icon(
-                onPressed: isLoading ? null : submitForm,
+                onPressed:
+                    isLoading || categoriesLoading ? null : submitForm,
                 icon: isLoading
                     ? const SizedBox(
                         width: 20,
@@ -695,7 +771,6 @@ addressController.dispose();
     );
   }
 }
-
 
 class AdminLoginPage extends StatefulWidget {
   const AdminLoginPage({super.key});
@@ -1971,32 +2046,28 @@ class _BusinessSearchPageState extends State<BusinessSearchPage> {
   String submittedQuery = '';
 
   int searchMode = 0;
-  String? selectedCategory;
+  int? selectedCategoryId;
+  int? selectedSubcategoryId;
   String? selectedJob;
+  List<dynamic> categories = [];
 
-  final List<String> categories = [
-    'کشاورزی و زراعت',
-    'دامداری و دامپروری',
-    'طیور و پرورش پرندگان',
-    'باغداری و گلخانه',
-    'صنایع غذایی و تولیدات خانگی',
-    'ساختمان و مصالح ساختمانی',
-    'تأسیسات، برق و لوله‌کشی',
-    'تعمیرات خودرو و ماشین‌آلات',
-    'خدمات فنی و مهندسی',
-    'فروشگاه‌ها و بازرگانی',
-    'پوشاک و خیاطی',
-    'صنایع دستی و هنرهای سنتی',
-    'حمل‌ونقل و خدمات خودرو',
-    'پزشکی و سلامت',
-    'آموزش و خدمات فرهنگی',
-    'رایانه و فناوری',
-    'آرایشگری و خدمات زیبایی',
-    'رستوران، غذا و پذیرایی',
-    'مشاغل آزاد و خدمات عمومی',
-    'کارگران و نیروی کار',
-    'سایر مشاغل',
-  ];
+  Map<String, dynamic>? get selectedCategoryData {
+    for (final item in categories) {
+      if (item is Map &&
+          item['id'].toString() == selectedCategoryId.toString()) {
+        return Map<String, dynamic>.from(item);
+      }
+    }
+    return null;
+  }
+
+  List<dynamic> get selectedSubcategories {
+    final parent = selectedCategoryData;
+    if (parent == null || parent['subcategories'] is! List) return [];
+    return parent['subcategories'] as List<dynamic>;
+  }
+
+
 
   @override
   void initState() {
@@ -2020,11 +2091,20 @@ class _BusinessSearchPageState extends State<BusinessSearchPage> {
       }
 
       final data = jsonDecode(utf8.decode(response.bodyBytes));
+      final categoryResponse = await http
+          .get(Uri.parse('http://127.0.0.1:5000/business-categories'))
+          .timeout(const Duration(seconds: 15));
 
+      if (categoryResponse.statusCode != 200) {
+        throw Exception('خطا در دریافت رسته‌ها: ${categoryResponse.statusCode}');
+      }
+
+      final categoryData = jsonDecode(utf8.decode(categoryResponse.bodyBytes));
       if (!mounted) return;
 
       setState(() {
         businesses = data;
+        categories = categoryData is List ? categoryData : [];
         loading = false;
       });
     } catch (e) {
@@ -2078,6 +2158,9 @@ class _BusinessSearchPageState extends State<BusinessSearchPage> {
           business['name'],
           business['owner'],
           business['category'],
+          business['category_name'],
+          business['subcategory_name'],
+          business['custom_subcategory_name'],
           business['description'],
         ].where((value) => value != null).join(' '));
 
@@ -2086,12 +2169,18 @@ class _BusinessSearchPageState extends State<BusinessSearchPage> {
     }
 
     if (searchMode == 1) {
-      if (selectedCategory == null) return [];
+      if (selectedCategoryId == null) return [];
 
       return businesses.where((business) {
-        return normalizePersian(
-          (business['category'] ?? '').toString(),
-        ) == normalizePersian(selectedCategory!);
+        final parentMatches =
+            business['category_id']?.toString() ==
+                selectedCategoryId.toString();
+
+        if (!parentMatches) return false;
+        if (selectedSubcategoryId == null) return true;
+
+        return business['subcategory_id']?.toString() ==
+            selectedSubcategoryId.toString();
       }).toList();
     }
 
@@ -2234,7 +2323,8 @@ class _BusinessSearchPageState extends State<BusinessSearchPage> {
           setState(() {
             searchMode = mode;
             submittedQuery = '';
-            selectedCategory = null;
+            selectedCategoryId = null;
+            selectedSubcategoryId = null;
             selectedJob = null;
             searchController.clear();
           });
@@ -2324,31 +2414,66 @@ class _BusinessSearchPageState extends State<BusinessSearchPage> {
                 ),
               ),
 
+
             if (searchMode == 1)
               Padding(
                 padding: const EdgeInsets.all(16),
-                child: DropdownButtonFormField<String>(
-                  value: selectedCategory,
-                  isExpanded: true,
-                  decoration: InputDecoration(
-                    labelText: 'انتخاب رسته شغلی',
-                    filled: true,
-                    fillColor: Colors.white,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
+                child: Column(
+                  children: [
+                    DropdownButtonFormField<int>(
+                      value: selectedCategoryId,
+                      isExpanded: true,
+                      decoration: InputDecoration(
+                        labelText: '۱. انتخاب رسته اصلی',
+                        filled: true,
+                        fillColor: Colors.white,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      items: categories.map((item) {
+                        final map = Map<String, dynamic>.from(item);
+                        return DropdownMenuItem<int>(
+                          value: int.tryParse(map['id'].toString()),
+                          child: Text(map['name'].toString()),
+                        );
+                      }).toList(),
+                      onChanged: (value) {
+                        setState(() {
+                          selectedCategoryId = value;
+                          selectedSubcategoryId = null;
+                        });
+                      },
                     ),
-                  ),
-                  items: categories.map((category) {
-                    return DropdownMenuItem<String>(
-                      value: category,
-                      child: Text(category),
-                    );
-                  }).toList(),
-                  onChanged: (value) {
-                    setState(() => selectedCategory = value);
-                  },
+                    if (selectedCategoryId != null) ...[
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<int>(
+                        value: selectedSubcategoryId,
+                        isExpanded: true,
+                        decoration: InputDecoration(
+                          labelText: '۲. انتخاب زیرشاخه (اختیاری)',
+                          filled: true,
+                          fillColor: Colors.white,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        items: selectedSubcategories.map((item) {
+                          final map = Map<String, dynamic>.from(item);
+                          return DropdownMenuItem<int>(
+                            value: int.tryParse(map['id'].toString()),
+                            child: Text(map['name'].toString()),
+                          );
+                        }).toList(),
+                        onChanged: (value) {
+                          setState(() => selectedSubcategoryId = value);
+                        },
+                      ),
+                    ],
+                  ],
                 ),
               ),
+
 
             if (searchMode == 2)
               Padding(
@@ -2397,7 +2522,7 @@ class _BusinessSearchPageState extends State<BusinessSearchPage> {
                           ),
                         )
                       : ((searchMode == 0 && submittedQuery.trim().isEmpty) ||
-                         (searchMode == 1 && selectedCategory == null) ||
+                         (searchMode == 1 && selectedCategoryId == null) ||
                          (searchMode == 2 && selectedJob == null))
                           ? const Center(
                               child: Text(

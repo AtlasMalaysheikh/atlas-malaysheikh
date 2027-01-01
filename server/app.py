@@ -10,6 +10,10 @@ from uuid import uuid4
 from flask import send_from_directory
 from jobs_api import register_jobs_routes
 from auth_api import register_auth_routes
+from business_categories import (
+    init_business_categories,
+    register_business_category_routes,
+)
 
 app = Flask(__name__)
 
@@ -193,6 +197,7 @@ def create_table():
         )
     """)
 
+    init_business_categories(conn)
     conn.commit()
     conn.close()
 
@@ -228,6 +233,8 @@ def admin_required(func):
     return wrapper
 
 
+
+register_business_category_routes(app, connect_db, admin_required)
 
 
 # مدیریت درخواست‌های کاریابی
@@ -430,17 +437,19 @@ def add_business():
         return jsonify({"error": "ابتدا وارد حساب شوید"}), 401
 
     data = request.get_json(silent=True) or {}
-    required = ["name", "category"]
+    name = str(data.get("name", "")).strip()
 
-    if any(not str(data.get(field, "")).strip() for field in required):
-        return jsonify({"error": "اطلاعات ضروری کامل نیست"}), 400
+    if not name:
+        return jsonify({"error": "نام کسب‌وکار الزامی است"}), 400
 
-    name = data["name"].strip()
-    category = data["category"].strip()
     profile_id = current_user["id"]
     owner = current_user["full_name"]
     phone = current_user["phone"]
     now = datetime.now().isoformat()
+
+    category_id = data.get("category_id")
+    subcategory_id = data.get("subcategory_id")
+    custom_name = str(data.get("custom_subcategory_name", "")).strip()
 
     conn = connect_db()
     try:
@@ -452,21 +461,64 @@ def add_business():
         if not profile:
             return jsonify({"error": "پروفایل صاحب حساب پیدا نشد"}), 404
 
+        if category_id is not None or subcategory_id is not None:
+            try:
+                category_id = int(category_id)
+                subcategory_id = int(subcategory_id)
+            except (TypeError, ValueError):
+                return jsonify({"error": "رسته و زیرشاخه معتبر نیستند"}), 400
+
+            parent = conn.execute("""
+                SELECT id, name
+                FROM business_categories
+                WHERE id = ? AND parent_id IS NULL AND active = 1
+            """, (category_id,)).fetchone()
+
+            if not parent:
+                return jsonify({"error": "رسته اصلی معتبر نیست"}), 400
+
+            child = conn.execute("""
+                SELECT id, code, name
+                FROM business_categories
+                WHERE id = ? AND parent_id = ? AND active = 1
+            """, (subcategory_id, category_id)).fetchone()
+
+            if not child:
+                return jsonify({"error": "زیرشاخه انتخاب‌شده متعلق به این رسته نیست"}), 400
+
+            if child["code"] == "other" and not custom_name:
+                return jsonify({"error": "عنوان دلخواه را وارد کنید"}), 400
+
+            category = parent["name"]
+
+        else:
+            category = str(data.get("category", "")).strip()
+            if not category:
+                return jsonify({"error": "دسته شغلی الزامی است"}), 400
+
+            category_id = None
+            subcategory_id = None
+            custom_name = None
+
         cursor = conn.execute("""
             INSERT INTO businesses
-            (name, owner, phone, category, address,
-             description, allow_phone, status, created_at, profile_id)
-            VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)
+            (name, owner, phone, category, address, description,
+             allow_phone, status, created_at, profile_id,
+             category_id, subcategory_id, custom_subcategory_name)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?)
         """, (
             name,
             owner,
             phone,
             category,
-            data.get("address", "").strip(),
-            data.get("description", "").strip(),
+            str(data.get("address", "")).strip(),
+            str(data.get("description", "")).strip(),
             1 if data.get("allow_phone") else 0,
             now,
-            profile_id
+            profile_id,
+            category_id,
+            subcategory_id,
+            custom_name
         ))
 
         business_id = cursor.lastrowid
@@ -486,18 +538,43 @@ def add_business():
         "status": "pending"
     }), 201
 
+
 @app.route("/businesses", methods=["GET"])
 def list_businesses():
     conn = connect_db()
-    rows = conn.execute("""
-        SELECT id, profile_id, name, owner, category, address, description,
-               CASE WHEN allow_phone = 1 THEN phone ELSE NULL END AS phone
-        FROM businesses
-        WHERE status = 'approved'
-        ORDER BY id DESC
-    """).fetchall()
-    conn.close()
-    return jsonify([dict(row) for row in rows])
+    try:
+        rows = conn.execute("""
+            SELECT
+                b.id,
+                b.profile_id,
+                b.name,
+                b.owner,
+                b.category,
+                b.category_id,
+                b.subcategory_id,
+                b.custom_subcategory_name,
+                c.name AS category_name,
+                s.name AS subcategory_name,
+                b.address,
+                b.description,
+                CASE
+                    WHEN b.allow_phone = 1
+                     AND p.allow_phone = 1
+                     AND p.phone_verified = 1
+                    THEN b.phone
+                    ELSE NULL
+                END AS phone
+            FROM businesses b
+            LEFT JOIN profiles p ON p.id = b.profile_id
+            LEFT JOIN business_categories c ON c.id = b.category_id
+            LEFT JOIN business_categories s ON s.id = b.subcategory_id
+            WHERE b.status = 'approved'
+            ORDER BY b.id DESC
+        """).fetchall()
+
+        return jsonify([dict(row) for row in rows])
+    finally:
+        conn.close()
 
 
 @app.route("/admin/businesses/pending", methods=["GET"])
