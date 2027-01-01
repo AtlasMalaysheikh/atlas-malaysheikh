@@ -35,7 +35,6 @@ def connect_db():
 get_current_user = register_auth_routes(app, connect_db, BASE_DIR)
 app.config["VILLAGE_ID"] = 1
 register_jobs_routes(app, connect_db, get_current_user)
-register_market_routes(app, connect_db, get_current_user)
 
 
 
@@ -243,6 +242,8 @@ def admin_required(func):
 
 
 register_business_category_routes(app, connect_db, admin_required)
+
+register_market_routes(app, connect_db, get_current_user, admin_required)
 
 
 # مدیریت درخواست‌های کاریابی

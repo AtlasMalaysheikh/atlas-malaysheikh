@@ -1349,6 +1349,21 @@ class _AdminPanelPageState extends State<AdminPanelPage> {
                 },
               ),
             ),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                icon: const Icon(Icons.store_moderator),
+                label: const Text('مدیریت آگهی‌های بازار روستا'),
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => AdminMarketAdsPage(token: widget.token),
+                    ),
+                  );
+                },
+              ),
+            ),
             const SizedBox(height: 12),
             TextField(
               controller: searchController,
@@ -5560,6 +5575,356 @@ class _AdminProfilesPageState extends State<AdminProfilesPage> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+
+class AdminMarketAdsPage extends StatefulWidget {
+  final String token;
+
+  const AdminMarketAdsPage({super.key, required this.token});
+
+  @override
+  State<AdminMarketAdsPage> createState() => _AdminMarketAdsPageState();
+}
+
+class _AdminMarketAdsPageState extends State<AdminMarketAdsPage> {
+  final String serverUrl = 'http://127.0.0.1:5000';
+
+  String status = 'pending';
+  bool loading = false;
+  String error = '';
+  List<dynamic> ads = [];
+
+  Map<String, String> get headers => {
+        'Authorization': 'Bearer ${widget.token}',
+        'Content-Type': 'application/json',
+      };
+
+  @override
+  void initState() {
+    super.initState();
+    loadAds();
+  }
+
+  Future<void> loadAds() async {
+    setState(() {
+      loading = true;
+      error = '';
+    });
+
+    try {
+      final uri = Uri.parse('$serverUrl/admin/market/ads')
+          .replace(queryParameters: {'status': status});
+
+      final response = await http.get(uri, headers: headers);
+
+      if (response.statusCode != 200) {
+        throw Exception(response.body);
+      }
+
+      final data = jsonDecode(response.body);
+
+      if (!mounted) return;
+
+      setState(() {
+        ads = List<dynamic>.from(data);
+      });
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Future<void> performAction(int id, String action) async {
+    final approve = action == 'approve';
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(approve ? 'تأیید آگهی' : 'رد آگهی'),
+        content: Text(
+          approve
+              ? 'این آگهی منتشر شود؟'
+              : 'این آگهی رد شود؟',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('انصراف'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('تأیید'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    try {
+      final response = await http.post(
+        Uri.parse('$serverUrl/admin/market/ads/$id/$action'),
+        headers: headers,
+      );
+
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw Exception(response.body);
+      }
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            approve ? 'آگهی تأیید و منتشر شد' : 'آگهی رد شد',
+          ),
+        ),
+      );
+
+      loadAds();
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('خطا: $e')),
+      );
+    }
+  }
+
+  String adTypeLabel(dynamic value) {
+    switch ('$value') {
+      case 'sale':
+        return 'آگهی فروش';
+      case 'buy_request':
+        return 'درخواست خرید';
+      case 'custom_order':
+        return 'تولید یا عرضه سفارشی';
+      default:
+        return '$value';
+    }
+  }
+
+  String statusLabel(dynamic value) {
+    switch ('$value') {
+      case 'pending':
+        return 'در انتظار بررسی';
+      case 'approved':
+        return 'تأیید شده';
+      case 'rejected':
+        return 'رد شده';
+      case 'deleted':
+        return 'حذف شده';
+      default:
+        return '$value';
+    }
+  }
+
+  Widget adCard(Map<String, dynamic> item) {
+    final id = item['id'] as int;
+    final currentStatus = '${item['status'] ?? ''}';
+    final images = List<dynamic>.from(item['images'] ?? []);
+
+    return Card(
+      margin: const EdgeInsets.symmetric(vertical: 8),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${item['title'] ?? 'بدون عنوان'}',
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text('نوع آگهی: ${adTypeLabel(item['ad_type'])}'),
+            Text('ثبت‌کننده: ${item['full_name'] ?? '-'}'),
+            Text(
+              'دسته: ${item['category_name'] ?? item['category'] ?? '-'}',
+            ),
+            if (item['subcategory_name'] != null)
+              Text('زیرشاخه: ${item['subcategory_name']}'),
+            Text('قیمت: ${item['price'] ?? 'توافقی'}'),
+            Text('مقدار: ${item['quantity'] ?? '-'}'),
+            Text('وضعیت کالا: ${item['condition'] ?? '-'}'),
+            Text('نشانی: ${item['address'] ?? '-'}'),
+            Text('وضعیت: ${statusLabel(currentStatus)}'),
+            if ('${item['description'] ?? ''}'.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text('توضیحات: ${item['description']}'),
+              ),
+            if (images.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              const Text(
+                'تصاویر آگهی:',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 110,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: images.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 8),
+                  itemBuilder: (context, index) {
+                    final image = Map<String, dynamic>.from(images[index]);
+                    final url =
+                        '$serverUrl/admin/market/images/${image['id']}/thumbnail';
+
+                    return GestureDetector(
+                      onTap: () {
+                        showDialog(
+                          context: context,
+                          builder: (_) => Dialog(
+                            child: InteractiveViewer(
+                              child: Image.network(
+                                '$serverUrl/admin/market/images/${image['id']}/original',
+                                headers: headers,
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: Image.network(
+                          url,
+                          headers: headers,
+                          width: 110,
+                          height: 110,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => const SizedBox(
+                            width: 110,
+                            child: Icon(Icons.broken_image),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+            if (currentStatus == 'pending') ...[
+              const Divider(),
+              Wrap(
+                spacing: 8,
+                children: [
+                  ElevatedButton.icon(
+                    onPressed: () => performAction(id, 'approve'),
+                    icon: const Icon(Icons.check_circle),
+                    label: const Text('تأیید و انتشار'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.green,
+                      foregroundColor: Colors.white,
+                    ),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () => performAction(id, 'reject'),
+                    icon: const Icon(Icons.cancel),
+                    label: const Text('رد آگهی'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.red,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('مدیریت آگهی‌های بازار روستا'),
+        backgroundColor: Colors.green.shade900,
+        foregroundColor: Colors.white,
+        actions: [
+          IconButton(
+            onPressed: loadAds,
+            icon: const Icon(Icons.refresh),
+            tooltip: 'به‌روزرسانی',
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: DropdownButtonFormField<String>(
+              value: status,
+              decoration: const InputDecoration(
+                labelText: 'فیلتر وضعیت آگهی',
+                border: OutlineInputBorder(),
+              ),
+              items: const [
+                DropdownMenuItem(
+                  value: 'pending',
+                  child: Text('در انتظار بررسی'),
+                ),
+                DropdownMenuItem(
+                  value: 'approved',
+                  child: Text('تأیید شده'),
+                ),
+                DropdownMenuItem(
+                  value: 'rejected',
+                  child: Text('رد شده'),
+                ),
+                DropdownMenuItem(
+                  value: 'all',
+                  child: Text('همه آگهی‌ها'),
+                ),
+              ],
+              onChanged: (value) {
+                if (value == null) return;
+                setState(() => status = value);
+                loadAds();
+              },
+            ),
+          ),
+          if (loading) const LinearProgressIndicator(),
+          if (error.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Text(
+                error,
+                style: const TextStyle(color: Colors.red),
+              ),
+            ),
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: loadAds,
+              child: !loading && ads.isEmpty
+                  ? ListView(
+                      children: const [
+                        SizedBox(height: 100),
+                        Center(child: Text('آگهی‌ای پیدا نشد')),
+                      ],
+                    )
+                  : ListView(
+                      padding: const EdgeInsets.all(12),
+                      children: ads
+                          .map(
+                            (item) => adCard(
+                              Map<String, dynamic>.from(item as Map),
+                            ),
+                          )
+                          .toList(),
+                    ),
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -10,7 +10,7 @@ ALLOWED_AD_TYPES = {"sale", "buy_request", "custom_order"}
 ALLOWED_CONDITIONS = {"new", "used", "custom", "unknown"}
 
 
-def register_market_routes(app, connect_db, get_current_user):
+def register_market_routes(app, connect_db, get_current_user, admin_required):
     MAX_IMAGE_BYTES = 10 * 1024 * 1024
     MAX_AD_IMAGES = 5
 
@@ -482,5 +482,124 @@ def register_market_routes(app, connect_db, get_current_user):
             conn.rollback()
             app.logger.exception("Market image delete failed")
             return jsonify({"error": "حذف تصویر انجام نشد"}), 500
+        finally:
+            conn.close()
+
+
+    # مدیریت آگهی‌های بازار روستا توسط مدیر
+    @app.route("/admin/market/ads", methods=["GET"])
+    @admin_required
+    def admin_market_ads():
+        status_filter = request.args.get("status", "pending")
+        allowed_statuses = {"all", "pending", "approved", "rejected", "deleted"}
+
+        if status_filter not in allowed_statuses:
+            return jsonify({"error": "وضعیت نامعتبر است"}), 400
+
+        conn = connect_db()
+        try:
+            sql = """
+                SELECT a.id, a.profile_id, a.ad_type, a.title, a.category,
+                       a.description, a.price, a.quantity, a.condition,
+                       a.address, a.status, a.created_at, a.expires_at,
+                       a.category_id, a.subcategory_id, a.custom_category_name,
+                       p.full_name, p.phone AS profile_phone,
+                       p.allow_phone AS profile_allow_phone,
+                       p.phone_verified, a.allow_phone AS ad_allow_phone,
+                       c.name AS category_name, sc.name AS subcategory_name
+                FROM market_ads a
+                JOIN profiles p ON p.id = a.profile_id
+                LEFT JOIN market_categories c ON c.id = a.category_id
+                LEFT JOIN market_categories sc ON sc.id = a.subcategory_id
+                WHERE a.village_id = ?
+            """
+            params = [village_id()]
+
+            if status_filter != "all":
+                sql += " AND a.status = ?"
+                params.append(status_filter)
+
+            sql += " ORDER BY a.created_at DESC, a.id DESC"
+
+            rows = conn.execute(sql, params).fetchall()
+            result = []
+
+            for row in rows:
+                item = public_ad(row)
+                attach_images(conn, item)
+                result.append(item)
+
+            return jsonify(result)
+        finally:
+            conn.close()
+
+    @app.route("/admin/market/ads/<int:ad_id>/<action>", methods=["POST"])
+    @admin_required
+    def admin_market_ad_action(ad_id, action):
+        if action not in ("approve", "reject"):
+            return jsonify({"error": "عملیات نامعتبر است"}), 400
+
+        new_status = "approved" if action == "approve" else "rejected"
+        now = datetime.now().isoformat()
+
+        conn = connect_db()
+        try:
+            row = conn.execute("""
+                SELECT id, status FROM market_ads
+                WHERE id = ? AND village_id = ?
+            """, (ad_id, village_id())).fetchone()
+
+            if not row:
+                return jsonify({"error": "آگهی پیدا نشد"}), 404
+
+            if row["status"] == "deleted":
+                return jsonify({"error": "آگهی حذف‌شده قابل بررسی نیست"}), 400
+
+            conn.execute("""
+                UPDATE market_ads
+                SET status = ?, updated_at = ?
+                WHERE id = ? AND village_id = ?
+            """, (new_status, now, ad_id, village_id()))
+
+            conn.commit()
+            return jsonify({
+                "message": "وضعیت آگهی تغییر کرد",
+                "id": ad_id,
+                "status": new_status
+            })
+        except Exception:
+            conn.rollback()
+            app.logger.exception("Admin market ad action failed")
+            return jsonify({"error": "تغییر وضعیت آگهی انجام نشد"}), 500
+        finally:
+            conn.close()
+
+    @app.route("/admin/market/images/<int:image_id>/<kind>", methods=["GET"])
+    @admin_required
+    def admin_market_image(image_id, kind):
+        if kind not in ("original", "thumbnail"):
+            return jsonify({"error": "نوع تصویر معتبر نیست"}), 400
+
+        conn = connect_db()
+        try:
+            row = conn.execute("""
+                SELECT i.image_path
+                FROM market_ad_images i
+                JOIN market_ads a ON a.id = i.ad_id
+                WHERE i.id = ? AND a.village_id = ?
+            """, (image_id, village_id())).fetchone()
+
+            if not row:
+                return jsonify({"error": "تصویر پیدا نشد"}), 404
+
+            name = Path(row["image_path"]).name
+
+            if kind == "original":
+                return send_from_directory(original_dir, name)
+
+            return send_from_directory(
+                thumbnail_dir,
+                Path(name).stem + ".webp"
+            )
         finally:
             conn.close()
