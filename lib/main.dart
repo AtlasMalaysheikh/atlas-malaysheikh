@@ -1352,7 +1352,7 @@ class _AdminPanelPageState extends State<AdminPanelPage> {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
-                icon: const Icon(Icons.store_moderator),
+                icon: const Icon(Icons.store),
                 label: const Text('مدیریت آگهی‌های بازار روستا'),
                 onPressed: () {
                   Navigator.push(
