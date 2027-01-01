@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
@@ -55,6 +56,9 @@ class HomePage extends StatelessWidget {
         break;
       case 'نیروی کار می‌خواهم':
         page = const JobRequestPage();
+        break;
+      case 'بازار محلی':
+        page = const MarketHomePage();
         break;
     }
 
@@ -2579,6 +2583,1230 @@ class _BusinessSearchPageState extends State<BusinessSearchPage> {
   }
 }
 
+
+
+
+class MarketHomePage extends StatelessWidget {
+  const MarketHomePage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: const Color(0xFFF7F7F3),
+        appBar: AppBar(
+          title: const Text('بازار محلی'),
+          centerTitle: true,
+          backgroundColor: const Color(0xFF17324D),
+          foregroundColor: Colors.white,
+        ),
+        body: ListView(
+          padding: const EdgeInsets.all(18),
+          children: [
+            _marketCard(
+              context,
+              title: 'بازار روستا',
+              subtitle: 'خرید و فروش محصولات و کالاهای مردم روستا',
+              icon: Icons.storefront,
+              color: const Color(0xFFE2F0E7),
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const MarketVillagePage(),
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 16),
+            _marketCard(
+              context,
+              title: 'فروشگاه اطلس',
+              subtitle: 'فروش محصولات منتخب با نشان تجاری اطلس',
+              icon: Icons.shopping_bag,
+              color: const Color(0xFFF6EBD5),
+              onTap: () {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('فروشگاه اطلس هنوز فعال نشده است.'),
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _marketCard(
+    BuildContext context, {
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    return Card(
+      elevation: 2,
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 30,
+                backgroundColor: color,
+                child: Icon(
+                  icon,
+                  size: 30,
+                  color: const Color(0xFF17324D),
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 7),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        color: Colors.black54,
+                        height: 1.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.arrow_forward_ios, size: 17),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class MarketVillagePage extends StatefulWidget {
+  const MarketVillagePage({super.key});
+
+  @override
+  State<MarketVillagePage> createState() => _MarketVillagePageState();
+}
+
+class _MarketVillagePageState extends State<MarketVillagePage> {
+  final TextEditingController _searchController = TextEditingController();
+
+  List<dynamic> _ads = [];
+  List<dynamic> _categories = [];
+
+  bool _loading = true;
+  String? _error;
+  String _adType = '';
+  int? _categoryId;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCategories();
+    _loadAds();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadCategories() async {
+    try {
+      final response = await http.get(
+        Uri.parse('${AuthService.serverUrl}/market/categories'),
+      ).timeout(const Duration(seconds: 20));
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+
+        if (mounted && data is List) {
+          setState(() => _categories = data);
+        }
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _loadAds() async {
+    if (mounted) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
+
+    try {
+      final params = <String, String>{};
+
+      if (_adType.isNotEmpty) {
+        params['ad_type'] = _adType;
+      }
+
+      if (_searchController.text.trim().isNotEmpty) {
+        params['q'] = _searchController.text.trim();
+      }
+
+      if (_categoryId != null) {
+        params['category_id'] = _categoryId.toString();
+      }
+
+      final uri = Uri.parse(
+        '${AuthService.serverUrl}/market/ads',
+      ).replace(queryParameters: params);
+
+      final response = await http.get(uri).timeout(
+        const Duration(seconds: 25),
+      );
+
+      if (response.statusCode != 200) {
+        throw Exception('دریافت آگهی‌ها با خطا روبه‌رو شد');
+      }
+
+      final data = jsonDecode(response.body);
+
+      if (data is! List) {
+        throw Exception('پاسخ سرور معتبر نیست');
+      }
+
+      if (mounted) {
+        setState(() {
+          _ads = data;
+          _loading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = e.toString().replaceFirst('Exception: ', '');
+        });
+      }
+    }
+  }
+
+  String _typeTitle(String? type) {
+    switch (type) {
+      case 'sale':
+        return 'فروش';
+      case 'buy_request':
+        return 'درخواست خرید';
+      case 'custom_order':
+        return 'تولید سفارشی';
+      default:
+        return 'آگهی';
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: const Color(0xFFF7F7F3),
+        appBar: AppBar(
+          title: const Text('بازار روستا'),
+          centerTitle: true,
+          backgroundColor: const Color(0xFF17324D),
+          foregroundColor: Colors.white,
+          actions: [
+            IconButton(
+              onPressed: _loadAds,
+              icon: const Icon(Icons.refresh),
+              tooltip: 'بروزرسانی',
+            ),
+          ],
+        ),
+        floatingActionButton: FloatingActionButton.extended(
+          backgroundColor: const Color(0xFF246B50),
+          foregroundColor: Colors.white,
+          icon: const Icon(Icons.add),
+          label: const Text('ثبت آگهی'),
+          onPressed: () async {
+            final result = await Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const MarketAdFormPage(),
+              ),
+            );
+            if (result == true) _loadAds();
+          },
+        ),
+        body: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 5),
+              child: TextField(
+                controller: _searchController,
+                textInputAction: TextInputAction.search,
+                onSubmitted: (_) => _loadAds(),
+                decoration: InputDecoration(
+                  hintText: 'جست‌وجوی محصول یا کالا...',
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: IconButton(
+                    onPressed: () {
+                      _searchController.clear();
+                      _loadAds();
+                    },
+                    icon: const Icon(Icons.close),
+                  ),
+                  filled: true,
+                  fillColor: Colors.white,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+              ),
+            ),
+            SizedBox(
+              height: 55,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                children: [
+                  _typeChip('همه', ''),
+                  _typeChip('فروش', 'sale'),
+                  _typeChip('درخواست خرید', 'buy_request'),
+                  _typeChip('تولید سفارشی', 'custom_order'),
+                ],
+              ),
+            ),
+            SizedBox(
+              height: 55,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: ChoiceChip(
+                      label: const Text('همه دسته‌ها'),
+                      selected: _categoryId == null,
+                      onSelected: (_) {
+                        setState(() => _categoryId = null);
+                        _loadAds();
+                      },
+                    ),
+                  ),
+                  ..._categories.map((category) {
+                    final id = category['id'] as int;
+
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: ChoiceChip(
+                        label: Text(category['name']?.toString() ?? ''),
+                        selected: _categoryId == id,
+                        onSelected: (_) {
+                          setState(() => _categoryId = id);
+                          _loadAds();
+                        },
+                      ),
+                    );
+                  }),
+                ],
+              ),
+            ),
+            Expanded(child: _buildAds()),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _typeChip(String title, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: ChoiceChip(
+        label: Text(title),
+        selected: _adType == value,
+        onSelected: (_) {
+          setState(() => _adType = value);
+          _loadAds();
+        },
+      ),
+    );
+  }
+
+  Widget _buildAds() {
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (_error != null) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(_error!, textAlign: TextAlign.center),
+            const SizedBox(height: 12),
+            ElevatedButton(
+              onPressed: _loadAds,
+              child: const Text('تلاش دوباره'),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (_ads.isEmpty) {
+      return const Center(
+        child: Text(
+          'هنوز آگهی تأییدشده‌ای ثبت نشده است.',
+          style: TextStyle(fontSize: 15, color: Colors.black54),
+        ),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: _loadAds,
+      child: ListView.builder(
+        padding: const EdgeInsets.all(12),
+        itemCount: _ads.length,
+        itemBuilder: (context, index) {
+          final ad = Map<String, dynamic>.from(_ads[index]);
+          final images = ad['images'] is List ? ad['images'] as List : [];
+
+          final imageUrl = images.isNotEmpty
+              ? '${AuthService.serverUrl}${images.first['thumbnail_url']}'
+              : null;
+
+          return Card(
+            color: Colors.white,
+            margin: const EdgeInsets.only(bottom: 12),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(15),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => MarketAdDetailPage(ad: ad),
+                  ),
+                );
+              },
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 112,
+                    height: 112,
+                    child: imageUrl == null
+                        ? Container(
+                            color: const Color(0xFFEAEDE9),
+                            child: const Icon(
+                              Icons.image_outlined,
+                              size: 38,
+                              color: Colors.grey,
+                            ),
+                          )
+                        : Image.network(
+                            imageUrl,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => const Icon(
+                              Icons.broken_image_outlined,
+                            ),
+                          ),
+                  ),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            ad['title']?.toString() ?? '',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                            ),
+                          ),
+                          const SizedBox(height: 7),
+                          Text(
+                            _typeTitle(ad['ad_type']?.toString()),
+                            style: const TextStyle(
+                              color: Color(0xFF246B50),
+                              fontSize: 12,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            (ad['price']?.toString().isNotEmpty ?? false)
+                                ? 'قیمت: ${ad['price']}'
+                                : 'قیمت: توافقی یا اعلام‌نشده',
+                            style: const TextStyle(fontSize: 13),
+                          ),
+                          if ((ad['address'] ?? '').toString().isNotEmpty)
+                            Text(
+                              ad['address'].toString(),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.black54,
+                                fontSize: 12,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.all(8),
+                    child: Icon(Icons.chevron_left),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+
+class MarketAdFormPage extends StatefulWidget {
+  const MarketAdFormPage({super.key});
+
+  @override
+  State<MarketAdFormPage> createState() => _MarketAdFormPageState();
+}
+
+class _MarketAdFormPageState extends State<MarketAdFormPage> {
+  final _formKey = GlobalKey<FormState>();
+
+  final _title = TextEditingController();
+  final _description = TextEditingController();
+  final _price = TextEditingController();
+  final _quantity = TextEditingController();
+  final _address = TextEditingController();
+  final _customCategory = TextEditingController();
+
+  final ImagePicker _picker = ImagePicker();
+
+  List<dynamic> _categories = [];
+  List<XFile> _images = [];
+
+  String _adType = 'sale';
+  String _condition = 'new';
+
+  int? _categoryId;
+  int? _subcategoryId;
+
+  bool _allowPhone = false;
+  bool _loadingCategories = true;
+  bool _submitting = false;
+
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCategories();
+  }
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _description.dispose();
+    _price.dispose();
+    _quantity.dispose();
+    _address.dispose();
+    _customCategory.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadCategories() async {
+    try {
+      final response = await http.get(
+        Uri.parse('${AuthService.serverUrl}/market/categories'),
+      ).timeout(const Duration(seconds: 20));
+
+      if (response.statusCode != 200) {
+        throw Exception('دریافت دسته‌بندی‌ها ناموفق بود');
+      }
+
+      final data = jsonDecode(response.body);
+
+      if (data is! List) {
+        throw Exception('ساختار دسته‌بندی‌ها معتبر نیست');
+      }
+
+      if (mounted) {
+        setState(() {
+          _categories = data;
+          _loadingCategories = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _loadingCategories = false;
+          _error = e.toString().replaceFirst('Exception: ', '');
+        });
+      }
+    }
+  }
+
+  Map<String, dynamic>? get _selectedCategory {
+    for (final item in _categories) {
+      final map = Map<String, dynamic>.from(item);
+      if (map['id'].toString() == _categoryId.toString()) {
+        return map;
+      }
+    }
+    return null;
+  }
+
+  List<dynamic> get _subcategories {
+    final category = _selectedCategory;
+    if (category == null || category['subcategories'] is! List) {
+      return [];
+    }
+    return category['subcategories'] as List;
+  }
+
+  bool get _isOtherSubcategory {
+    for (final item in _subcategories) {
+      final map = Map<String, dynamic>.from(item);
+      if (map['id'].toString() == _subcategoryId.toString()) {
+        return map['code'] == 'other';
+      }
+    }
+    return false;
+  }
+
+  Future<void> _pickImages() async {
+    try {
+      final picked = await _picker.pickMultiImage();
+
+      if (picked.isEmpty) return;
+
+      final combined = [..._images, ...picked];
+
+      if (combined.length > 5 && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('حداکثر ۵ تصویر برای هر آگهی مجاز است.'),
+          ),
+        );
+      }
+
+      if (mounted) {
+        setState(() {
+          _images = combined.take(5).toList();
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('انتخاب تصویر انجام نشد: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    final token = await AuthService.getToken();
+
+    if (token == null || token.isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('ابتدا وارد حساب کاربری شوید.')),
+        );
+      }
+      return;
+    }
+
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
+
+    try {
+      final data = <String, dynamic>{
+        'ad_type': _adType,
+        'title': _title.text.trim(),
+        'condition': _condition,
+        'description': _description.text.trim(),
+        'price': _price.text.trim(),
+        'quantity': _quantity.text.trim(),
+        'address': _address.text.trim(),
+        'allow_phone': _allowPhone,
+      };
+
+      if (_categoryId != null) {
+        data['category_id'] = _categoryId;
+      }
+
+      if (_subcategoryId != null) {
+        data['subcategory_id'] = _subcategoryId;
+      }
+
+      if (_isOtherSubcategory) {
+        data['custom_category_name'] = _customCategory.text.trim();
+      }
+
+      final response = await http.post(
+        Uri.parse('${AuthService.serverUrl}/market/ads'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $token',
+        },
+        body: jsonEncode(data),
+      ).timeout(const Duration(seconds: 40));
+
+      final result = jsonDecode(response.body);
+
+      if (response.statusCode != 201) {
+        throw Exception(
+          result is Map
+              ? result['error']?.toString() ?? 'ثبت آگهی ناموفق بود'
+              : 'ثبت آگهی ناموفق بود',
+        );
+      }
+
+      final adId = result['id'];
+
+      if (_images.isNotEmpty) {
+        try {
+          final request = http.MultipartRequest(
+            'POST',
+            Uri.parse('${AuthService.serverUrl}/market/ads/$adId/images'),
+          );
+
+          request.headers['Authorization'] = 'Bearer $token';
+
+          for (final image in _images) {
+            request.files.add(
+              await http.MultipartFile.fromPath('images', image.path),
+            );
+          }
+
+          final streamed = await request.send().timeout(
+            const Duration(seconds: 90),
+          );
+
+          if (streamed.statusCode < 200 || streamed.statusCode >= 300) {
+            throw Exception('بارگذاری تصاویر ناموفق بود');
+          }
+        } catch (imageError) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  'آگهی ثبت شد، اما بارگذاری تصاویر کامل نشد: $imageError',
+                ),
+                duration: const Duration(seconds: 6),
+              ),
+            );
+          }
+          if (mounted) Navigator.pop(context, true);
+          return;
+        }
+      }
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('آگهی ثبت شد و در انتظار بررسی مدیر است.'),
+          ),
+        );
+        Navigator.pop(context, true);
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = e.toString().replaceFirst('Exception: ', '');
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _submitting = false);
+      }
+    }
+  }
+
+  InputDecoration _decoration(String label, {String? hint}) {
+    return InputDecoration(
+      labelText: label,
+      hintText: hint,
+      filled: true,
+      fillColor: Colors.white,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: const Color(0xFFF7F7F3),
+        appBar: AppBar(
+          title: const Text('ثبت آگهی در بازار روستا'),
+          centerTitle: true,
+          backgroundColor: const Color(0xFF17324D),
+          foregroundColor: Colors.white,
+        ),
+        body: _loadingCategories
+            ? const Center(child: CircularProgressIndicator())
+            : _buildForm(),
+      ),
+    );
+  }
+
+  Widget _buildForm() {
+    if (_categories.isEmpty && _error != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(_error!, textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              ElevatedButton(
+                onPressed: () {
+                  setState(() {
+                    _error = null;
+                    _loadingCategories = true;
+                  });
+                  _loadCategories();
+                },
+                child: const Text('تلاش دوباره'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Form(
+      key: _formKey,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          const Text(
+            'نوع آگهی',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+          ),
+          const SizedBox(height: 8),
+          DropdownButtonFormField<String>(
+            value: _adType,
+            decoration: _decoration('نوع آگهی'),
+            items: const [
+              DropdownMenuItem(value: 'sale', child: Text('آگهی فروش')),
+              DropdownMenuItem(
+                value: 'buy_request',
+                child: Text('درخواست خرید'),
+              ),
+              DropdownMenuItem(
+                value: 'custom_order',
+                child: Text('تولید یا عرضه سفارشی'),
+              ),
+            ],
+            onChanged: _submitting
+                ? null
+                : (value) {
+                    if (value != null) setState(() => _adType = value);
+                  },
+          ),
+          const SizedBox(height: 16),
+
+          TextFormField(
+            controller: _title,
+            maxLength: 150,
+            decoration: _decoration('عنوان آگهی'),
+            validator: (value) {
+              if (value == null || value.trim().isEmpty) {
+                return 'عنوان آگهی را وارد کنید';
+              }
+              return null;
+            },
+          ),
+          const SizedBox(height: 12),
+
+          DropdownButtonFormField<int>(
+            value: _categoryId,
+            decoration: _decoration('دسته اصلی'),
+            items: _categories.map((item) {
+              final category = Map<String, dynamic>.from(item);
+              return DropdownMenuItem<int>(
+                value: int.tryParse(category['id'].toString()),
+                child: Text(category['name']?.toString() ?? ''),
+              );
+            }).toList(),
+            onChanged: (value) {
+              setState(() {
+                _categoryId = value;
+                _subcategoryId = null;
+                _customCategory.clear();
+              });
+            },
+          ),
+          const SizedBox(height: 12),
+
+          DropdownButtonFormField<int>(
+            value: _subcategoryId,
+            decoration: _decoration('زیرشاخه'),
+            items: _subcategories.map((item) {
+              final sub = Map<String, dynamic>.from(item);
+              return DropdownMenuItem<int>(
+                value: int.tryParse(sub['id'].toString()),
+                child: Text(sub['name']?.toString() ?? ''),
+              );
+            }).toList(),
+            onChanged: _categoryId == null
+                ? null
+                : (value) {
+                    setState(() {
+                      _subcategoryId = value;
+                      _customCategory.clear();
+                    });
+                  },
+          ),
+
+          if (_isOtherSubcategory) ...[
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _customCategory,
+              decoration: _decoration('نام دسته یا محصول'),
+              validator: (value) {
+                if (_isOtherSubcategory &&
+                    (value == null || value.trim().isEmpty)) {
+                  return 'نام مورد دلخواه را وارد کنید';
+                }
+                return null;
+              },
+            ),
+          ],
+
+          const SizedBox(height: 16),
+          DropdownButtonFormField<String>(
+            value: _condition,
+            decoration: _decoration('وضعیت کالا'),
+            items: const [
+              DropdownMenuItem(value: 'new', child: Text('نو')),
+              DropdownMenuItem(value: 'used', child: Text('دست‌دوم')),
+              DropdownMenuItem(value: 'custom', child: Text('تولید سفارشی')),
+              DropdownMenuItem(
+                value: 'unknown',
+                child: Text('مشخص نشده'),
+              ),
+            ],
+            onChanged: (value) {
+              if (value != null) setState(() => _condition = value);
+            },
+          ),
+          const SizedBox(height: 12),
+
+          TextFormField(
+            controller: _description,
+            maxLines: 4,
+            decoration: _decoration('توضیحات', hint: 'مشخصات و توضیحات کالا'),
+          ),
+          const SizedBox(height: 12),
+
+          TextFormField(
+            controller: _price,
+            keyboardType: TextInputType.text,
+            decoration: _decoration('قیمت', hint: 'مثلاً ۵۰۰۰۰۰ یا توافقی'),
+          ),
+          const SizedBox(height: 12),
+
+          TextFormField(
+            controller: _quantity,
+            decoration: _decoration('مقدار و واحد', hint: 'مثلاً ۲۰ کیلو'),
+          ),
+          const SizedBox(height: 12),
+
+          TextFormField(
+            controller: _address,
+            decoration: _decoration('محل عرضه یا تحویل'),
+          ),
+          const SizedBox(height: 16),
+
+          const Text(
+            'تصاویر آگهی',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+          ),
+          const SizedBox(height: 8),
+
+          OutlinedButton.icon(
+            onPressed: _submitting ? null : _pickImages,
+            icon: const Icon(Icons.add_photo_alternate_outlined),
+            label: Text('انتخاب تصویر (${_images.length}/5)'),
+          ),
+
+          if (_images.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 100,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: List.generate(_images.length, (index) {
+                  return Padding(
+                    padding: const EdgeInsets.only(left: 8),
+                    child: Stack(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: Image.file(
+                            File(_images[index].path),
+                            width: 100,
+                            height: 100,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) {
+                              return Container(
+                                width: 100,
+                                height: 100,
+                                color: Colors.black12,
+                                child: const Icon(Icons.broken_image),
+                              );
+                            },
+                          ),
+                        ),
+                        Positioned(
+                          top: 2,
+                          right: 2,
+                          child: IconButton(
+                            onPressed: () {
+                              setState(() => _images.removeAt(index));
+                            },
+                            icon: const Icon(Icons.cancel, color: Colors.red),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }),
+              ),
+            ),
+          ],
+
+          const SizedBox(height: 12),
+          CheckboxListTile(
+            value: _allowPhone,
+            contentPadding: EdgeInsets.zero,
+            title: const Text('نمایش شماره تماس در آگهی'),
+            subtitle: const Text(
+              'نمایش شماره فقط در صورت تأیید شماره و اجازه پروفایل امکان‌پذیر است.',
+            ),
+            onChanged: (value) {
+              setState(() => _allowPhone = value ?? false);
+            },
+          ),
+
+          if (_error != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              _error!,
+              style: const TextStyle(color: Colors.red),
+            ),
+          ],
+
+          const SizedBox(height: 20),
+          SizedBox(
+            height: 52,
+            child: ElevatedButton.icon(
+              onPressed: _submitting ? null : _submit,
+              icon: _submitting
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.send),
+              label: Text(_submitting ? 'در حال ثبت...' : 'ثبت آگهی'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF246B50),
+                foregroundColor: Colors.white,
+              ),
+            ),
+          ),
+          const SizedBox(height: 25),
+        ],
+      ),
+    );
+  }
+}
+
+
+class MarketAdDetailPage extends StatelessWidget {
+  final Map<String, dynamic> ad;
+
+  const MarketAdDetailPage({super.key, required this.ad});
+
+  @override
+  Widget build(BuildContext context) {
+    final images = ad['images'] is List ? ad['images'] as List : [];
+
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: const Color(0xFFF7F7F3),
+        appBar: AppBar(
+          title: const Text('جزئیات آگهی'),
+          backgroundColor: const Color(0xFF17324D),
+          foregroundColor: Colors.white,
+        ),
+        body: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            if (images.isNotEmpty)
+              SizedBox(
+                height: 270,
+                child: PageView.builder(
+                  itemCount: images.length,
+                  itemBuilder: (context, index) {
+                    final url = '${AuthService.serverUrl}'
+                        '${images[index]['original_url']}';
+
+                    return GestureDetector(
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => Scaffold(
+                              backgroundColor: Colors.black,
+                              appBar: AppBar(
+                                backgroundColor: Colors.black,
+                                foregroundColor: Colors.white,
+                              ),
+                              body: Center(
+                                child: InteractiveViewer(
+                                  minScale: 0.5,
+                                  maxScale: 5,
+                                  child: Image.network(
+                                    url,
+                                    fit: BoxFit.contain,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                      child: Image.network(
+                        url,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, __, ___) => const Icon(
+                          Icons.broken_image_outlined,
+                          size: 60,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            const SizedBox(height: 18),
+            Text(
+              ad['title']?.toString() ?? '',
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 22,
+              ),
+            ),
+            const SizedBox(height: 12),
+            _detailRow('نوع آگهی', _typeTitle(ad['ad_type']?.toString())),
+            _detailRow('دسته‌بندی', ad['category']?.toString() ?? '—'),
+            _detailRow('قیمت', ad['price']?.toString() ?? 'توافقی'),
+            _detailRow('مقدار', ad['quantity']?.toString() ?? '—'),
+            _detailRow('وضعیت کالا', ad['condition']?.toString() ?? '—'),
+            _detailRow('محل عرضه', ad['address']?.toString() ?? '—'),
+            const Divider(height: 28),
+            const Text(
+              'توضیحات',
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 17,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              (ad['description'] ?? '').toString().isEmpty
+                  ? 'توضیحی ثبت نشده است.'
+                  : ad['description'].toString(),
+              style: const TextStyle(height: 1.8),
+            ),
+            const SizedBox(height: 20),
+            if ((ad['full_name'] ?? '').toString().isNotEmpty)
+              _detailRow('فروشنده', ad['full_name'].toString()),
+            if ((ad['contact_phone'] ?? '').toString().isNotEmpty)
+              SelectableText(
+                'شماره تماس: ${ad['contact_phone']}',
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _typeTitle(String? type) {
+    switch (type) {
+      case 'sale':
+        return 'فروش';
+      case 'buy_request':
+        return 'درخواست خرید';
+      case 'custom_order':
+        return 'تولید سفارشی';
+      default:
+        return 'آگهی';
+    }
+  }
+
+  Widget _detailRow(String title, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 105,
+            child: Text(
+              '$title:',
+              style: const TextStyle(color: Colors.black54),
+            ),
+          ),
+          Expanded(child: Text(value)),
+        ],
+      ),
+    );
+  }
+}
 
 
 class MyProfilePage extends StatefulWidget {

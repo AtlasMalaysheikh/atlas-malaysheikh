@@ -14,6 +14,8 @@ from business_categories import (
     init_business_categories,
     register_business_category_routes,
 )
+from market_schema import init_market_schema
+from market_api import register_market_routes
 
 app = Flask(__name__)
 
@@ -33,13 +35,14 @@ def connect_db():
 get_current_user = register_auth_routes(app, connect_db, BASE_DIR)
 app.config["VILLAGE_ID"] = 1
 register_jobs_routes(app, connect_db, get_current_user)
+register_market_routes(app, connect_db, get_current_user)
 
 
 
 
 PHOTO_DIR = BASE_DIR / "uploads" / "profiles"
 PHOTO_DIR.mkdir(parents=True, exist_ok=True)
-app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
+app.config["MAX_CONTENT_LENGTH"] = 52 * 1024 * 1024
 
 @app.route("/profiles/<int:profile_id>/photo", methods=["POST"])
 def upload_profile_photo(profile_id):
@@ -53,6 +56,10 @@ def upload_profile_photo(profile_id):
     uploaded = request.files.get("photo")
     if not uploaded or not uploaded.filename:
         return jsonify({"error": "فایلی انتخاب نشده است"}), 400
+
+    if len(uploaded.read(5 * 1024 * 1024 + 1)) > 5 * 1024 * 1024:
+        return jsonify({"error": "حجم عکس پروفایل نباید بیشتر از ۵ مگابایت باشد"}), 413
+    uploaded.stream.seek(0)
 
     ext = Path(uploaded.filename).suffix.lower()
     if ext not in (".jpg", ".jpeg", ".png", ".webp"):
@@ -198,6 +205,7 @@ def create_table():
     """)
 
     init_business_categories(conn)
+    init_market_schema(conn, village_id=app.config["VILLAGE_ID"])
     conn.commit()
     conn.close()
 
